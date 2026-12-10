@@ -52,7 +52,9 @@ const SCHEMA = {
                     'FirmaId', 'FirmaUrl', 'PdfId', 'PdfUrl', 'ProximaVisita', 'IntervaloMeses', 'Estado'],
   VisitaRepuestos: ['VisitaId', 'Codigo', 'Producto', 'Cantidad', 'Precio'],
   TecnicoMovs:     ['Id', 'Fecha', 'Tecnico', 'TecnicoNombre', 'Tipo', 'Categoria', 'Descripcion', 'Monto', 'FotoId', 'FotoUrl',
-                    'Origen', 'Referencia']
+                    'Origen', 'Referencia'],
+  AgendaTec:       ['Id', 'Fecha', 'Hora', 'Tecnico', 'TecnicoNombre', 'ClienteId', 'Cliente', 'EquipoId', 'Equipo',
+                    'TipoServicio', 'Nota', 'Estado', 'VisitaId', 'Creado', 'CreadoPor']
 };
 
 // Columnas que deben guardarse como TEXTO (para no perder ceros a la izquierda).
@@ -160,7 +162,7 @@ function desbloquearUsuarios() {
  * Versión del esquema de hojas. Al subirla, la próxima petición a la API crea
  * solas las hojas/columnas nuevas (no hace falta volver a ejecutar setup).
  */
-const ESQUEMA_VERSION = 5;
+const ESQUEMA_VERSION = 6;
 
 function asegurarEsquema_() {
   const props = PropertiesService.getScriptProperties();

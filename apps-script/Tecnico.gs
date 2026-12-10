@@ -99,29 +99,133 @@ function tecEquipoSave_(d) {
 
 /* ---------------- Agenda de mantenimientos ---------------- */
 
-/** Próximas visitas: la última visita de cada equipo (o cliente) que dejó fecha de próximo mantenimiento. */
-function tecAgenda_() {
+/**
+ * Agenda del técnico: eventos programados (citas) + próximos mantenimientos que dejó cada visita.
+ * El técnico ve lo suyo (y las citas sin técnico asignado); el admin ve todo.
+ */
+function tecAgenda_(d, u) {
+  d = d || {};
+  const esTec = u && u.rol === 'tecnico';
+  const filtroTec = esTec ? u.usuario : (d.tecnico || '');
   const hoy = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   const clientes = {}; leerTabla_('ClientesTec').forEach(function (c) { clientes[c.Id] = c; });
   const equipos = {}; leerTabla_('Equipos').forEach(function (q) { equipos[q.Id] = q; });
+  const diasA = function (f) { return Math.round((new Date(f + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000); };
+  const base = function (c, q, equipoTxt) {
+    return { clienteId: c.Id, cliente: c.Nombre, whatsapp: waLocal_(c.WhatsApp), direccion: c.Direccion || '', referencia: c.Referencia || '',
+      lat: c.Lat === '' ? null : num_(c.Lat), lng: c.Lng === '' ? null : num_(c.Lng),
+      equipoId: q ? q.Id : '', equipo: q ? equipoTexto_(q) : (equipoTxt || '') };
+  };
+
+  // 1) Citas programadas pendientes
+  const citas = leerTabla_('AgendaTec').filter(function (e) {
+    if ((e.Estado || 'Pendiente') !== 'Pendiente') return false;
+    if (filtroTec && e.Tecnico && e.Tecnico !== filtroTec) return false;
+    return !!clientes[e.ClienteId];
+  }).map(function (e) {
+    const f = fechaCelda_(e.Fecha), dias = diasA(f);
+    return Object.assign(base(clientes[e.ClienteId], equipos[e.EquipoId], e.Equipo), {
+      tipo: 'cita', id: e.Id, fecha: f, hora: horaTexto_(String(e.Hora).replace(/^'/, '')), dias: dias, vencida: f < hoy, hoy: f === hoy,
+      tipoServicio: e.TipoServicio || '', nota: e.Nota || '', tecnico: e.Tecnico || '', tecnicoNombre: e.TecnicoNombre || '' });
+  });
+  const conCita = {};
+  citas.forEach(function (c) { conCita[c.equipoId || ('C:' + c.clienteId)] = true; });
+
+  // 2) Próximo mantenimiento según la última visita de cada equipo (o cliente)
   const ultima = {};
   leerTabla_('Visitas').filter(function (v) { return v.Estado !== 'Anulada'; }).forEach(function (v) {
     const k = v.EquipoId || ('C:' + v.ClienteId);
     if (!ultima[k] || String(v.Fecha) > String(ultima[k].Fecha)) ultima[k] = v;
   });
-  const items = Object.keys(ultima).map(function (k) { return ultima[k]; })
-    .filter(function (v) { return v.ProximaVisita && clientes[v.ClienteId]; })
+  const mant = Object.keys(ultima).map(function (k) { return ultima[k]; })
+    .filter(function (v) {
+      return v.ProximaVisita && clientes[v.ClienteId] && !conCita[v.EquipoId || ('C:' + v.ClienteId)] &&
+        (!filtroTec || v.Tecnico === filtroTec);
+    })
     .map(function (v) {
-      const c = clientes[v.ClienteId], q = equipos[v.EquipoId];
-      const prox = String(v.ProximaVisita).slice(0, 10);
-      const dias = Math.round((new Date(prox + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000);
-      return { fecha: prox, dias: dias, vencida: prox < hoy, hoy: prox === hoy,
-        clienteId: c.Id, cliente: c.Nombre, whatsapp: waLocal_(c.WhatsApp), direccion: c.Direccion || '', referencia: c.Referencia || '',
-        lat: c.Lat === '' ? null : num_(c.Lat), lng: c.Lng === '' ? null : num_(c.Lng),
-        equipoId: v.EquipoId || '', equipo: q ? equipoTexto_(q) : (v.Equipo || ''),
-        ultimoServicio: v.TipoServicio, ultimaFecha: String(v.Fecha).slice(0, 10), visitaId: v.Id };
-    }).sort(function (a, b) { return a.fecha.localeCompare(b.fecha); });
-  return { hoy: hoy, items: items, vencidas: items.filter(function (x) { return x.vencida; }).length };
+      const f = String(v.ProximaVisita).slice(0, 10), dias = diasA(f);
+      return Object.assign(base(clientes[v.ClienteId], equipos[v.EquipoId], v.Equipo), {
+        tipo: 'mantenimiento', id: v.Id, fecha: f, hora: '', dias: dias, vencida: f < hoy, hoy: f === hoy,
+        tipoServicio: 'Mantenimiento preventivo', nota: '', ultimoServicio: v.TipoServicio, ultimaFecha: String(v.Fecha).slice(0, 10),
+        visitaId: v.Id, tecnico: v.Tecnico || '', tecnicoNombre: v.TecnicoNombre || v.Tecnico || '' });
+    });
+
+  const items = citas.concat(mant).sort(function (a, b) {
+    return a.fecha.localeCompare(b.fecha) || String(a.hora || '99').localeCompare(String(b.hora || '99'));
+  });
+  return { hoy: hoy, items: items, vencidas: items.filter(function (x) { return x.vencida; }).length,
+    hoyCant: items.filter(function (x) { return x.hoy; }).length };
+}
+
+/** Fecha 'yyyy-MM-dd' desde una celda (texto, texto con apóstrofo o Date). */
+function fechaCelda_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  return String(v || '').replace(/^'/, '').slice(0, 10);
+}
+
+/**
+ * Resumen por técnico (mes actual): visitas, ingresos, gastos, balance y agenda.
+ * El técnico recibe solo el suyo; el admin, uno por técnico.
+ */
+function tecResumen_(d, u) {
+  const hoy = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), mes = hoy.slice(0, 7);
+  const lista = u.rol === 'tecnico' ? [{ usuario: u.usuario, nombre: u.nombre }] : tecTecnicos_();
+  const visitas = leerTabla_('Visitas').filter(function (v) { return v.Estado !== 'Anulada'; });
+  const movs = leerTabla_('TecnicoMovs');
+  return lista.map(function (t) {
+    const vm = visitas.filter(function (v) { return v.Tecnico === t.usuario && String(v.Fecha).slice(0, 7) === mes; });
+    const mm = movs.filter(function (m) { return m.Tecnico === t.usuario && String(m.Fecha).slice(0, 7) === mes; });
+    const ing = redondear_(mm.filter(function (m) { return m.Tipo === 'Ingreso'; }).reduce(function (s, m) { return s + num_(m.Monto); }, 0), 2);
+    const gas = redondear_(mm.filter(function (m) { return m.Tipo === 'Gasto'; }).reduce(function (s, m) { return s + num_(m.Monto); }, 0), 2);
+    const ag = tecAgenda_({ tecnico: t.usuario }, { rol: 'admin' });
+    const ult = visitas.filter(function (v) { return v.Tecnico === t.usuario; }).sort(function (a, b) { return String(b.Fecha).localeCompare(String(a.Fecha)); })[0];
+    return { usuario: t.usuario, nombre: t.nombre, visitasMes: vm.length, ingresos: ing, gastos: gas, balance: redondear_(ing - gas, 2),
+      agendaHoy: ag.hoyCant, vencidas: ag.vencidas, proximos: ag.items.length,
+      ultima: ult ? { fecha: String(ult.Fecha), cliente: ult.Cliente, servicio: ult.TipoServicio } : null };
+  });
+}
+
+/** Crear o editar una cita. d = { Id?, clienteId, equipoId, fecha, hora, tipoServicio, nota, tecnico (solo admin) } */
+function tecEventoSave_(d, u) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.fecha || ''))) throw new Error('Elige la fecha.');
+  const hora = d.hora ? minutos_(d.hora) : null;
+  if (d.hora && hora === null) throw new Error('Hora no válida.');
+  if (d.tipoServicio && TIPOS_SERVICIO.indexOf(d.tipoServicio) === -1) throw new Error('Tipo de servicio no válido.');
+  return conLock_(function () {
+    const c = leerTabla_('ClientesTec').filter(function (x) { return x.Id === d.clienteId; })[0];
+    if (!c) throw new Error('Elige el cliente.');
+    const q = d.equipoId ? leerTabla_('Equipos').filter(function (x) { return x.Id === d.equipoId && x.ClienteId === c.Id; })[0] : null;
+    let tec = u.usuario, tecNom = u.nombre;
+    if (u.rol === 'admin') {
+      const t = d.tecnico ? tecTecnicos_().filter(function (x) { return x.usuario === d.tecnico; })[0] : null;
+      tec = t ? t.usuario : ''; tecNom = t ? t.nombre : '';
+    }
+    const datos = { Fecha: "'" + d.fecha, Hora: hora === null ? '' : "'" + hhmm_(hora), Tecnico: tec, TecnicoNombre: tecNom,
+      ClienteId: c.Id, Cliente: c.Nombre, EquipoId: q ? q.Id : '', Equipo: q ? equipoTexto_(q) : '',
+      TipoServicio: d.tipoServicio || '', Nota: String(d.nota || '').trim().slice(0, 500) };
+    if (d.Id) {
+      const e = leerTabla_('AgendaTec').filter(function (x) { return x.Id === d.Id; })[0];
+      if (!e) throw new Error('Evento no encontrado.');
+      if (u.rol === 'tecnico' && e.Tecnico && e.Tecnico !== u.usuario) throw new Error('Este evento es de otro técnico.');
+      actualizarFila_('AgendaTec', e._row, datos);
+      return { Id: d.Id };
+    }
+    datos.Id = id_('AG'); datos.Estado = 'Pendiente'; datos.VisitaId = ''; datos.Creado = new Date(); datos.CreadoPor = u.nombre;
+    agregarFila_('AgendaTec', datos);
+    return { Id: datos.Id };
+  });
+}
+
+/** d = { id, estado: 'Cancelada' | 'Hecha' | 'Pendiente', visitaId } */
+function tecEventoEstado_(d, u) {
+  if (['Cancelada', 'Hecha', 'Pendiente'].indexOf(d.estado) === -1) throw new Error('Estado no válido.');
+  return conLock_(function () {
+    const e = leerTabla_('AgendaTec').filter(function (x) { return x.Id === d.id; })[0];
+    if (!e) throw new Error('Evento no encontrado.');
+    if (u.rol === 'tecnico' && e.Tecnico && e.Tecnico !== u.usuario) throw new Error('Este evento es de otro técnico.');
+    actualizarFila_('AgendaTec', e._row, { Estado: d.estado, VisitaId: d.visitaId || e.VisitaId || '' });
+    return { ok: true };
+  });
 }
 
 /* ---------------- Visitas ---------------- */
@@ -266,6 +370,9 @@ function tecVisitaCrear_(d, u) {
     const fila = leerTabla_('Visitas').filter(function (x) { return x.Id === v.Id; })[0];
     if (fila) actualizarFila_('Visitas', fila._row, { FotosIds: v.FotosIds, FotosUrls: v.FotosUrls, FirmaId: v.FirmaId, FirmaUrl: v.FirmaUrl, PdfId: v.PdfId, PdfUrl: v.PdfUrl });
   });
+  if (d.eventoId) {
+    try { tecEventoEstado_({ id: d.eventoId, estado: 'Hecha', visitaId: v.Id }, u); } catch (e) { avisos.push('No se pudo cerrar el evento de la agenda.'); }
+  }
   const pub = visitaPublica_(v, repuestosVisita_(v.Id));
   return { visita: pub, alertas: res.alertas, aviso: avisos.join(' '), mensaje: mensajeServicio_(pub) };
 }

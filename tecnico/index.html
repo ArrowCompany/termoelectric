@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Técnico">
+  <title>App del técnico · TERMOELECTRIC</title>
+  <link rel="icon" href="../assets/icon-192.jpg">
+  <link rel="apple-touch-icon" href="../assets/icon-192.jpg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="../css/styles.css?v=46">
+</head>
+<body class="tq-body">
+  <!-- Ingreso -->
+  <section id="tq-login" class="login hidden">
+    <form class="login-card" id="tq-form" autocomplete="on">
+      <img class="login-logo" src="../assets/logo-web.jpg" alt="TERMOELECTRIC" onerror="this.onerror=null;this.src='../assets/logo.svg'">
+      <h1>App del técnico</h1>
+      <p class="login-sub">TERMOELECTRIC · servicio técnico</p>
+      <label>Usuario<input id="tq-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>PIN<input id="tq-pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" maxlength="6" required></label>
+      <p class="form-error" id="tq-err"></p>
+      <button class="btn btn-gold btn-lg btn-block" type="submit">Ingresar</button>
+      <p class="login-foot">Arrow Company</p>
+    </form>
+  </section>
+
+  <!-- App -->
+  <div id="tq-app" class="hidden">
+    <header class="tq-top">
+      <img src="../assets/logo-web.jpg" alt="" class="mk-logo" onerror="this.style.display='none'">
+      <div class="tq-who"><b id="tq-title">Agenda</b><small id="tq-name"></small></div>
+      <button class="icon-btn" id="tq-out" title="Cerrar sesión" aria-label="Cerrar sesión"></button>
+    </header>
+    <main class="tq-main" id="view"></main>
+    <nav class="tq-nav" id="tq-nav"></nav>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="../js/config.js?v=46"></script>
+  <script src="../js/utils.js?v=46"></script>
+  <script src="../js/mock.js?v=46"></script>
+  <script src="../js/api.js?v=46"></script>
+  <script src="../js/tecnico-app.js?v=46"></script>
+  <script src="../js/views/tecnico.js?v=46"></script>
+  <script src="../js/views/caja-tecnico.js?v=46"></script>
+  <script>TecApp.init();</script>
+</body>
+</html>

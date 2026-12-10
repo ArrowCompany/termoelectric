@@ -4,7 +4,7 @@
  * firma en canvas, próximo mantenimiento) → PDF del servicio + WhatsApp.
  */
 (function () {
-  const st = { cat: null, clientes: [], productos: null, q: '' };
+  const st = { cat: null, clientes: [], productos: null, q: '', tecnicos: null };
   const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const fechaLarga = (iso) => new Date(iso + 'T12:00').toLocaleDateString('es-EC', { weekday: 'short', day: 'numeric', month: 'short' });
   const SERV_IC = { 'Instalación': 'plus', 'Limpieza': 'snow', 'Revisión técnica': 'search', 'Fuga de gas': 'tank', 'Mantenimiento preventivo': 'check', 'Reparación': 'wrench', 'Otro': 'info' };
@@ -14,11 +14,22 @@
     : (c.direccion || c.Direccion) ? `https://www.google.com/maps/search/${encodeURIComponent((c.direccion || c.Direccion) + ', Guayaquil')}` : '';
 
   async function render(el, params) {
-    const tab = ['clientes', 'visitas'].includes(params && params.tab) ? params.tab : 'agenda';
+    let tab = ['clientes', 'visitas', 'agenda'].includes(params && params.tab) ? params.tab : (App.standalone ? 'agenda' : 'resumen');
+    if (params && params.tec) st.filtroTec = params.tec;
+    if (App.standalone) {
+      // App aparte del técnico: el menú inferior reemplaza las pestañas
+      el.innerHTML = '<div id="tv-body"><div class="skel" style="height:300px"></div></div>';
+      const b = U.$('#tv-body', el);
+      await catalogos();
+      if (tab === 'clientes') return renderClientes(b);
+      if (tab === 'visitas') return renderVisitas(b);
+      return renderAgenda(b);
+    }
     el.innerHTML = `
       <div class="tec-new"><button class="btn btn-gold btn-lg btn-block" id="tv-new">${U.icon('plus')} Nueva visita</button></div>
       <div class="tabs">
-        <a href="#/tecnico" class="${tab === 'agenda' ? 'on' : ''}">${U.icon('clock')} Agenda</a>
+        <a href="#/tecnico" class="${tab === 'resumen' ? 'on' : ''}">${U.icon('chart')} Resumen</a>
+        <a href="#/tecnico?tab=agenda" class="${tab === 'agenda' ? 'on' : ''}">${U.icon('clock')} Agenda</a>
         <a href="#/tecnico?tab=clientes" class="${tab === 'clientes' ? 'on' : ''}">${U.icon('users')} Clientes</a>
         <a href="#/tecnico?tab=visitas" class="${tab === 'visitas' ? 'on' : ''}">${U.icon('receipt')} Visitas</a>
       </div>
@@ -28,40 +39,150 @@
     await catalogos();
     if (tab === 'clientes') return renderClientes(body);
     if (tab === 'visitas') return renderVisitas(body);
-    return renderAgenda(body);
+    if (tab === 'agenda') return renderAgenda(body);
+    return renderResumen(body);
+  }
+
+  /* ---------------- Resumen (vista del dueño) ---------------- */
+
+  async function renderResumen(el) {
+    const res = await API.call('tec.resumen');
+    const url = new URL('tecnico/', location.href.split('#')[0]).href;
+    el.innerHTML = `
+      <div class="card link-card">${U.icon('wrench')}<div style="flex:1;min-width:0"><b>App del técnico</b>
+        <small>Compártela con tus técnicos: entran con su usuario y PIN y solo ven su agenda, clientes, servicios y monedero. Todo lo que registran aparece aquí.</small>
+        <code>${U.esc(url)}</code></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm btn-ghost" id="tl-copy">Copiar</button>
+        <a class="btn btn-sm btn-ghost" href="${U.esc(url)}" target="_blank" rel="noopener">Abrir</a></div></div>
+      <h3 class="card-title">${U.icon('chart')} Este mes por técnico</h3>
+      <div class="tec-res">${res.length ? res.map((t) => `
+        <div class="card"><div class="emp-head" style="margin:0"><span class="avatar">${U.esc(U.iniciales(t.nombre))}</span>
+          <div class="ninfo" style="flex:1"><b>${U.esc(t.nombre)}</b><small>${t.ultima ? 'Último servicio: ' + U.esc(t.ultima.servicio) + ' · ' + U.esc(t.ultima.cliente) + ' · ' + U.fecha(t.ultima.fecha) : 'Sin servicios aún'}</small></div></div>
+          <div class="kpis">
+            <div class="kpi"><span class="lbl">Servicios</span><span class="val">${t.visitasMes}</span></div>
+            <div class="kpi"><span class="lbl">Ingresos</span><span class="val ok-t">${U.money(t.ingresos)}</span></div>
+            <div class="kpi"><span class="lbl">Gastos</span><span class="val bad-t">${U.money(t.gastos)}</span></div>
+            <div class="kpi"><span class="lbl">Balance</span><span class="val">${U.money(t.balance)}</span></div></div>
+          <div class="ag-act" style="justify-content:flex-start">
+            <span class="muted" style="font-size:13px;margin-right:auto">Agenda: ${t.agendaHoy} hoy${t.vencidas ? ` · <b class="bad-t">${t.vencidas} vencidas</b>` : ''} · ${t.proximos} en total</span>
+            <a class="btn btn-sm btn-ghost" href="#/tecnico?tab=visitas&tec=${encodeURIComponent(t.usuario)}">${U.icon('receipt')} Servicios</a>
+            <a class="btn btn-sm btn-primary" href="#/caja-tecnico">${U.icon('wallet')} Monedero</a></div>
+        </div>`).join('') : `<div class="card empty">${U.icon('users')}<b>No hay técnicos</b>Crea un usuario con rol Técnico en Ajustes.</div>`}</div>`;
+    U.$('#tl-copy', el).onclick = async () => { try { await navigator.clipboard.writeText(url); U.toast('Enlace copiado'); } catch (e) { U.toast(url, 'ok', 6000); } };
   }
 
   /* ---------------- Agenda ---------------- */
 
   async function renderAgenda(el) {
-    const r = await API.call('tec.agenda');
-    const semana = r.items.filter((x) => !x.vencida && x.dias <= 7).length;
+    const [r, res] = await Promise.all([API.call('tec.agenda'), API.call('tec.resumen').catch(() => [])]);
+    const verTec = App.esAdmin();
+    const mio = !verTec && res[0];
+    const grupos = [
+      ['Vencidas', (x) => x.vencida], ['Hoy', (x) => x.hoy], ['Mañana', (x) => x.dias === 1],
+      ['Esta semana', (x) => x.dias >= 2 && x.dias <= 7], ['Más adelante', (x) => x.dias > 7]];
     el.innerHTML = `
+      ${mio ? `<div class="hero tq-hero"><span class="bolt">${U.icon('bolt')}</span>
+        <h1>Hola, ${U.esc(App.user.nombre.split(' ')[0])}</h1>
+        <p>${new Date().toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <div class="tq-sum"><div><small>Servicios del mes</small><b>${mio.visitasMes}</b></div>
+          <div><small>Ingresos del mes</small><b>${U.money(mio.ingresos)}</b></div>
+          <div><small>Balance</small><b>${U.money(mio.balance)}</b></div></div></div>` : ''}
       <div class="kpis">
+        <div class="kpi"><span class="lbl">Para hoy</span><span class="val">${r.hoyCant}</span></div>
         <div class="kpi"><span class="lbl">Vencidas</span><span class="val ${r.vencidas ? 'bad-t' : ''}">${r.vencidas}</span></div>
-        <div class="kpi"><span class="lbl">Próximos 7 días</span><span class="val">${semana}</span></div>
       </div>
-      <h3 class="card-title" style="margin-top:4px">${U.icon('clock')} Próximos mantenimientos</h3>
-      <div class="agenda">${r.items.length ? r.items.map((x) => `
-        <div class="card ag ${x.vencida ? 'vencida' : x.dias <= 7 ? 'pronto' : ''}">
-          <div class="ag-fecha"><b>${x.vencida ? 'Vencida' : x.hoy ? 'Hoy' : x.dias === 1 ? 'Mañana' : 'En ' + x.dias + ' días'}</b>
-            <small>${fechaLarga(x.fecha)}${x.vencida ? ` · hace ${-x.dias} ${x.dias === -1 ? 'día' : 'días'}` : ''}</small></div>
-          <div class="ag-info"><b>${U.esc(x.cliente)}</b>
-            <small>${U.esc(x.equipo || 'Equipo sin registrar')}</small>
-            <small>Último: ${U.esc(x.ultimoServicio)} · ${U.fecha(x.ultimaFecha + 'T12:00')}</small>
-            ${x.direccion ? `<small>${U.icon('pin')} ${U.esc(x.direccion)}</small>` : ''}</div>
-          <div class="ag-act">
-            ${x.whatsapp ? `<a class="btn btn-sm btn-wa" target="_blank" rel="noopener" href="${U.esc(U.waLink(x.whatsapp, recordatorio(x)))}">${U.icon('whatsapp')} Avisar</a>` : ''}
-            ${mapsLink(x) ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="${U.esc(mapsLink(x))}">${U.icon('pin')} Mapa</a>` : ''}
-            <button class="btn btn-sm btn-primary" data-cli="${U.esc(x.clienteId)}" data-eq="${U.esc(x.equipoId)}">${U.icon('wrench')} Atender</button>
-          </div>
-        </div>`).join('') : `<div class="card empty">${U.icon('clock')}<b>Agenda vacía</b>Al guardar una visita puedes agendar el próximo mantenimiento.</div>`}</div>`;
-    U.$$('[data-cli]', el).forEach((b) => b.onclick = () => nuevaVisita({ clienteId: b.dataset.cli, equipoId: b.dataset.eq }));
+      <div class="page-head" style="margin-bottom:8px"><h1 style="font-size:18px">Agenda</h1>
+        <button class="btn btn-primary btn-sm" id="ag-new">${U.icon('plus')} Agendar</button></div>
+      ${r.items.length ? grupos.map(([t, f]) => {
+        const xs = r.items.filter(f);
+        return xs.length ? `<h4 class="ag-grupo ${t === 'Vencidas' ? 'bad-t' : ''}">${t} <span>${xs.length}</span></h4>
+          <div class="agenda">${xs.map((x) => tarjetaAgenda(x, verTec)).join('')}</div>` : '';
+      }).join('') : `<div class="card empty">${U.icon('clock')}<b>Agenda vacía</b>Toca “Agendar” para programar una visita, o agenda el próximo mantenimiento al guardar un servicio.</div>`}`;
+    U.$('#ag-new', el).onclick = () => formEvento({}, () => renderAgenda(el));
+    U.$$('[data-at]', el).forEach((b) => b.onclick = () => {
+      const x = r.items.find((i) => i.tipo + i.id === b.dataset.at);
+      nuevaVisita({ clienteId: x.clienteId, equipoId: x.equipoId, tipoServicio: x.tipoServicio, eventoId: x.tipo === 'cita' ? x.id : '' });
+    });
+    U.$$('[data-ed]', el).forEach((b) => b.onclick = () => formEvento(r.items.find((i) => i.id === b.dataset.ed), () => renderAgenda(el)));
+    U.$$('[data-cancel]', el).forEach((b) => b.onclick = async () => {
+      if (!(await U.confirm('¿Cancelar este evento de la agenda?', { titulo: 'Cancelar evento', ok: 'Cancelar evento', peligro: true }))) return;
+      try { await API.call('tec.evento.estado', { id: b.dataset.cancel, estado: 'Cancelada' }); U.toast('Evento cancelado'); renderAgenda(el); }
+      catch (e) { U.toast(e.message, 'err'); }
+    });
+  }
+
+  function tarjetaAgenda(x, verTec) {
+    const cita = x.tipo === 'cita';
+    return `<div class="card ag ${x.vencida ? 'vencida' : x.hoy ? 'hoy' : x.dias <= 7 ? 'pronto' : ''}">
+      <div class="ag-fecha"><b>${x.vencida ? 'Vencida' : x.hoy ? 'Hoy' : x.dias === 1 ? 'Mañana' : 'En ' + x.dias + ' días'}</b>
+        <small>${fechaLarga(x.fecha)}${x.hora ? ' · ' + U.esc(x.hora) : ''}${x.vencida ? ` · hace ${-x.dias} ${x.dias === -1 ? 'día' : 'días'}` : ''}</small>
+        <span class="badge ${cita ? 'blue' : 'plain'}" style="margin-top:5px">${cita ? 'Cita' : 'Mantenimiento'}</span></div>
+      <div class="ag-info"><b>${U.esc(x.cliente)}</b>
+        ${x.tipoServicio ? `<small><b style="display:inline;color:var(--txt)">${U.esc(x.tipoServicio)}</b></small>` : ''}
+        <small>${U.esc(x.equipo || 'Equipo sin registrar')}</small>
+        ${cita ? (x.nota ? `<small>📝 ${U.esc(x.nota)}</small>` : '') : `<small>Último: ${U.esc(x.ultimoServicio)} · ${U.fecha(x.ultimaFecha + 'T12:00')}</small>`}
+        ${x.direccion ? `<small>${U.icon('pin')} ${U.esc(x.direccion)}</small>` : ''}
+        ${verTec ? `<small>${U.icon('user')} ${U.esc(x.tecnicoNombre || 'Sin técnico asignado')}</small>` : ''}</div>
+      <div class="ag-act">
+        ${cita ? `<button class="icon-btn" data-cancel="${U.esc(x.id)}" title="Cancelar" aria-label="Cancelar evento">${U.icon('trash')}</button>
+          <button class="btn btn-sm btn-ghost" data-ed="${U.esc(x.id)}">${U.icon('edit')} Editar</button>` : ''}
+        ${x.whatsapp ? `<a class="btn btn-sm btn-wa" target="_blank" rel="noopener" href="${U.esc(U.waLink(x.whatsapp, recordatorio(x)))}">${U.icon('whatsapp')} Avisar</a>` : ''}
+        ${mapsLink(x) ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="${U.esc(mapsLink(x))}">${U.icon('pin')} Mapa</a>` : ''}
+        <button class="btn btn-sm btn-primary" data-at="${U.esc(x.tipo + x.id)}">${U.icon('wrench')} Atender</button>
+      </div></div>`;
   }
 
   function recordatorio(x) {
+    const cuando = `${U.fecha(x.fecha + 'T12:00')}${x.hora ? ' a las ' + x.hora : ''}`;
+    if (x.tipo === 'cita') return `Hola ${x.cliente.split(' ')[0]} 👋, le saluda TERMOELECTRIC ⚡\nLe confirmamos su visita${x.tipoServicio ? ' de ' + x.tipoServicio.toLowerCase() : ''} para el ${cuando}.\n¡Gracias!`;
     return `Hola ${x.cliente.split(' ')[0]} 👋, le saluda TERMOELECTRIC ⚡\nLe recordamos que ${x.vencida ? 'ya le toca' : 'se acerca'} el mantenimiento de su ${x.equipo || 'equipo'}` +
-      ` (fecha sugerida: ${U.fecha(x.fecha + 'T12:00')}).\n¿Le agendamos una visita?`;
+      ` (fecha sugerida: ${cuando}).\n¿Le agendamos una visita?`;
+  }
+
+  /** Agendar o editar un evento (cita). */
+  async function formEvento(x, alGuardar) {
+    if (!st.clientes.length) await cargarClientes();
+    const admin = App.esAdmin();
+    if (admin && !st.tecnicos) st.tecnicos = await API.call('tec.tecnicos').catch(() => []);
+    const e = { id: x.id || '', clienteId: x.clienteId || '', equipoId: x.equipoId || '', fecha: x.fecha || hoyIso(), hora: x.hora || '',
+      tipoServicio: x.tipoServicio || 'Mantenimiento preventivo', nota: x.nota || '', tecnico: x.tecnico || '' };
+    const m = U.modal({ title: e.id ? 'Editar evento' : 'Agendar visita', body: '<div id="fe"></div>',
+      footer: `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-gold" id="fv-ok">${U.icon('check')} Guardar</button>` });
+    const box = U.$('#fe', m.el);
+    const pintar = () => {
+      const c = st.clientes.find((k) => k.Id === e.clienteId);
+      box.innerHTML = `
+        <div class="field"><span>Cliente</span><div class="nv-row"><select class="input" id="fv-cli"><option value="">Elige el cliente…</option>${st.clientes.slice().sort((a, b) => a.Nombre.localeCompare(b.Nombre, 'es'))
+          .map((k) => `<option value="${U.esc(k.Id)}" ${k.Id === e.clienteId ? 'selected' : ''}>${U.esc(k.Nombre)}</option>`).join('')}</select>
+          <button type="button" class="btn btn-ghost" id="fv-cli-new" title="Nuevo cliente">${U.icon('plus')}</button></div></div>
+        ${c && c.equipos.length ? `<div class="field"><span>Equipo <em>(opcional)</em></span><div class="chips wrap" id="fv-eq">${c.equipos.map((q) =>
+          `<button type="button" class="chip ${q.Id === e.equipoId ? 'on' : ''}" data-v="${U.esc(q.Id)}">${U.esc(q.Tipo)}${q.BTU ? ' ' + U.esc(q.BTU) : ''}${q.Ubicacion ? ' · ' + U.esc(q.Ubicacion) : ''}</button>`).join('')}</div></div>` : ''}
+        <div class="grid2">
+          <label class="field"><span>Fecha</span><input type="date" id="fv-fecha" value="${U.esc(e.fecha)}"></label>
+          <label class="field"><span>Hora <em>(opcional)</em></span><input type="time" id="fv-hora" value="${U.esc(e.hora)}"></label></div>
+        <label class="field"><span>Tipo de servicio</span><select id="fv-tipo">${st.cat.tiposServicio.map((t) => `<option ${t === e.tipoServicio ? 'selected' : ''}>${U.esc(t)}</option>`).join('')}</select></label>
+        ${admin ? `<label class="field"><span>Técnico</span><select id="fv-tec"><option value="">Cualquier técnico</option>${(st.tecnicos || []).map((t) => `<option value="${U.esc(t.usuario)}" ${t.usuario === e.tecnico ? 'selected' : ''}>${U.esc(t.nombre)}</option>`).join('')}</select></label>` : ''}
+        <label class="field"><span>Nota <em>(opcional)</em></span><textarea id="fv-nota" placeholder="Ej.: llevar escalera, llamar antes de llegar…">${U.esc(e.nota)}</textarea></label>
+        <p class="form-error" id="fv-err" style="color:var(--bad)"></p>`;
+      const leer = () => { e.fecha = U.$('#fv-fecha', box).value; e.hora = U.$('#fv-hora', box).value; e.tipoServicio = U.$('#fv-tipo', box).value; e.nota = U.$('#fv-nota', box).value; const t = U.$('#fv-tec', box); if (t) e.tecnico = t.value; };
+      U.$('#fv-cli', box).onchange = (ev) => { leer(); e.clienteId = ev.target.value; e.equipoId = ''; pintar(); };
+      U.$('#fv-cli-new', box).onclick = () => { leer(); formCliente(null, (k) => { e.clienteId = k.Id; e.equipoId = ''; pintar(); }); };
+      U.$$('#fv-eq .chip', box).forEach((b) => b.onclick = () => { e.equipoId = e.equipoId === b.dataset.v ? '' : b.dataset.v; U.$$('#fv-eq .chip', box).forEach((k) => k.classList.toggle('on', k.dataset.v === e.equipoId)); });
+      box.leer = leer;
+    };
+    pintar();
+    U.$('#fv-ok', m.el).onclick = async (ev) => {
+      box.leer();
+      const err = U.$('#fv-err', box);
+      if (!e.clienteId) { err.textContent = 'Elige el cliente.'; return; }
+      if (!e.fecha) { err.textContent = 'Elige la fecha.'; return; }
+      const restore = U.busy(ev.currentTarget);
+      try {
+        await API.call('tec.evento.save', { Id: e.id, clienteId: e.clienteId, equipoId: e.equipoId, fecha: e.fecha, hora: e.hora, tipoServicio: e.tipoServicio, nota: e.nota, tecnico: e.tecnico });
+        m.close(); U.toast(e.id ? 'Evento actualizado' : 'Visita agendada');
+        if (alGuardar) alGuardar();
+      } catch (x2) { err.textContent = x2.message; restore(); }
+    };
   }
 
   /* ---------------- Clientes ---------------- */
@@ -196,7 +317,7 @@
   function filaVisita(v) {
     return `<button class="nrow flat vis" data-v="${U.esc(v.Id)}">
       <span class="ic blue">${U.icon(SERV_IC[v.TipoServicio] || 'wrench')}</span>
-      <span class="ninfo"><b>${U.esc(v.TipoServicio)} · ${U.esc(v.Cliente)}</b><small>${U.fechaHora(v.Fecha)}${v.Equipo ? ' · ' + U.esc(v.Equipo) : ''}</small></span>
+      <span class="ninfo"><b>${U.esc(v.TipoServicio)} · ${U.esc(v.Cliente)}</b><small>${U.fechaHora(v.Fecha)}${v.Equipo ? ' · ' + U.esc(v.Equipo) : ''}${App.esAdmin() ? ' · ' + U.esc(v.TecnicoNombre || '') : ''}</small></span>
       <span class="cstat"><b>${U.money(v.Monto)}</b><small>${U.esc(v.Metodo || '—')}</small></span></button>`;
   }
   function bindFilas(box, items) {
@@ -204,11 +325,17 @@
   }
 
   async function renderVisitas(el) {
-    const r = await API.call('tec.visitas', { limite: 100 });
+    const admin = App.esAdmin();
+    if (admin && !st.tecnicos) st.tecnicos = await API.call('tec.tecnicos').catch(() => []);
+    const r = await API.call('tec.visitas', { limite: 100, tecnico: admin ? (st.filtroTec || '') : '' });
     el.innerHTML = `
-      <div class="page-head"><div style="flex:1"><h1>Visitas realizadas</h1><p>${r.cantidad} visitas · ${U.money(r.total)}</p></div></div>
+      <div class="page-head"><div style="flex:1"><h1>${App.standalone ? 'Mis servicios' : 'Servicios realizados'}</h1><p>${r.cantidad} servicios · ${U.money(r.total)}</p></div>
+        ${admin && st.tecnicos && st.tecnicos.length ? `<select class="input" id="vs-tec" style="max-width:230px"><option value="">Todos los técnicos</option>${st.tecnicos.map((t) =>
+          `<option value="${U.esc(t.usuario)}" ${t.usuario === st.filtroTec ? 'selected' : ''}>${U.esc(t.nombre)}</option>`).join('')}</select>` : ''}</div>
       <div class="card" style="padding:6px">${r.items.length ? r.items.map(filaVisita).join('') : `<div class="empty">${U.icon('receipt')}<b>Sin visitas</b>Toca “Nueva visita” para registrar tu primer servicio.</div>`}</div>`;
     bindFilas(el, r.items);
+    const sel = U.$('#vs-tec', el);
+    if (sel) sel.onchange = () => { st.filtroTec = sel.value; renderVisitas(el); };
   }
 
   async function verVisita(v) {
@@ -254,7 +381,7 @@
   async function nuevaVisita(pre) {
     await catalogos();
     if (!st.clientes.length) await cargarClientes();
-    const v = { clienteId: pre.clienteId || '', equipoId: pre.equipoId || '', tipoServicio: '', observaciones: '', fotos: [], repuestos: [],
+    const v = { eventoId: pre.eventoId || '', clienteId: pre.clienteId || '', equipoId: pre.equipoId || '', tipoServicio: pre.tipoServicio || '', observaciones: '', fotos: [], repuestos: [],
       manoObra: '', metodo: 'Efectivo', intervalo: '3', proxima: '', firma: '' };
     const m = U.modal({ title: 'Nueva visita', size: 'lg', body: '<div id="nv"></div>',
       footer: `<div class="nv-total"><small>Total</small><b id="nv-total">$0,00</b></div>
@@ -412,7 +539,7 @@
       const restore = U.busy(btn, 'Guardando y creando PDF…');
       try {
         const r = await API.call('tec.visita.crear', {
-          clienteId: v.clienteId, equipoId: v.equipoId, tipoServicio: v.tipoServicio, observaciones: v.observaciones,
+          eventoId: v.eventoId, clienteId: v.clienteId, equipoId: v.equipoId, tipoServicio: v.tipoServicio, observaciones: v.observaciones,
           fotos: v.fotos, firma: v.firma, manoObra: U.num(v.manoObra), metodo: v.metodo, intervalo: v.intervalo, proxima: v.proxima,
           repuestos: v.repuestos.map((x) => ({ codigo: x.codigo, cantidad: U.num(x.cantidad), precio: U.num(x.precio) }))
         });
@@ -444,5 +571,5 @@
     if (window.App && App.loadBell) App.loadBell();
   }
 
-  App.register('tecnico', { render });
+  App.register('tecnico', { render, nueva: nuevaVisita });
 })();

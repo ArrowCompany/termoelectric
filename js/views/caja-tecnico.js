@@ -14,7 +14,7 @@
     const admin = App.esAdmin();
     if (admin && !st.tecnicos) st.tecnicos = await API.call('tec.tecnicos').catch(() => []);
     el.innerHTML = `
-      <div class="page-head"><div style="flex:1"><h1>Ingresos y gastos</h1><p><span class="live-dot"></span> En vivo · se actualiza solo</p></div>
+      <div class="page-head"><div style="flex:1"><h1>${App.standalone ? 'Monedero' : 'Ingresos y gastos'}</h1><p><span class="live-dot"></span> En vivo · se actualiza solo</p></div>
         <button class="btn btn-gold" id="cj-add">${U.icon('plus')} Agregar</button></div>
       ${admin && st.tecnicos && st.tecnicos.length ? `<label class="field" style="max-width:320px"><span>Técnico</span><select class="input" id="cj-tec">
         <option value="">Todos los técnicos</option>${st.tecnicos.map((t) => `<option value="${U.esc(t.usuario)}" ${t.usuario === st.tecnico ? 'selected' : ''}>${U.esc(t.nombre)}</option>`).join('')}</select></label>` : ''}

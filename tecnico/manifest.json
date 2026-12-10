@@ -1,0 +1,10 @@
+{
+  "name": "TERMOELECTRIC · Técnico",
+  "short_name": "Técnico",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [{ "src": "../assets/icon-192.jpg", "sizes": "192x192", "type": "image/jpeg" }]
+}

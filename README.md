@@ -34,6 +34,9 @@ Desarrollado por **Arrow Company**.
 | Al guardar | N° correlativo S-000001…, PDF del servicio (fotos + firma) en `Drive/Servicios técnicos/AÑO/MES`, botón de WhatsApp al cliente con el link y **próximo mantenimiento** a 3, 4, 5 o 10 meses, o fecha personalizada |
 | Ingresos y gastos | En vivo (se actualiza cada 30 s): ingresos automáticos de cada visita, ingresos manuales (ej. flete $10) y gastos (Comida, Gasolina, Repuestos, Agua/bebidas, Implementos de trabajo, Otro) con foto opcional. Totales Ingresos · Gastos · **Balance**, de hoy, del mes y del mes anterior |
 | Supervisor | El admin ve los registros de cada técnico (filtro por técnico). Los gastos del técnico **también se suman a Gastos del local** |
+| **App aparte del técnico** | `https://arrowcompany.github.io/termoelectric/tecnico/` — entra con su usuario y PIN y **solo** ve: Agenda · Clientes · **+ Servicio** · Servicios · Monedero. No tiene inventario ni ventas (y no ve costos). Si un técnico entra al sistema central, se le manda a su app |
+| Agenda de eventos | "Agendar": cliente, equipo, fecha, hora, tipo de servicio y nota. Se agrupa en Vencidas · Hoy · Mañana · Esta semana · Más adelante. "Atender" abre el servicio y al guardarlo el evento queda hecho (hoja **AgendaTec**) |
+| Vista del dueño | *Servicio técnico → Resumen*: por técnico, servicios del mes, ingresos, gastos, balance y agenda; enlace para copiar la app |
 
 **Datos de prueba (se cargan solos):** empleados *Pedro Gómez* y *María Salazar* (PIN **1234**) con marcas de la semana pasada; 3 clientes del técnico con equipos y visitas (una vencida).
 
@@ -89,6 +92,7 @@ Desarrollado por **Arrow Company**.
 │   ├── mock.js             ← modo demo (datos de prueba)
 │   ├── app.js              ← login, menú, rutas, campanita
 │   ├── marcar.js           ← página /empleados/ (cámara, GPS, PIN)
+│   ├── tecnico-app.js      ← app aparte del técnico (/tecnico/)
 │   └── views/
 │       ├── inicio.js
 │       ├── inventario.js
@@ -114,7 +118,8 @@ Desarrollado por **Arrow Company**.
 │   ├── Empleados.gs        ← empleados, marcas, semana, rol de pago (fase 4)
 │   ├── Tecnico.gs          ← clientes/equipos, agenda, visitas, caja del técnico (fase 5)
 │   └── Setup.gs            ← crea hojas y datos de prueba
-└── empleados/index.html   ← página para marcar (fase 4)
+├── empleados/index.html   ← página para marcar (fase 4)
+└── tecnico/index.html     ← app del técnico (fase 5)
 ```
 
 ### Hojas de Google Sheets

@@ -19,9 +19,9 @@
     { id: 'empleados', label: 'Empleados', icon: 'clock', roles: ['admin'],
       desc: 'Horarios, marcas con foto y GPS, horas extra, atrasos y rol de pago en PDF.' },
     { sep: 'Servicio técnico' },
-    { id: 'tecnico', label: 'App del técnico', icon: 'wrench', roles: ['admin', 'tecnico'],
+    { id: 'tecnico', label: 'Servicio técnico', icon: 'wrench', roles: ['admin'],
       desc: 'Clientes con sus equipos, agenda de visitas, firma del cliente y PDF del servicio.' },
-    { id: 'caja-tecnico', label: 'Ingresos y gastos', icon: 'wallet', roles: ['admin', 'tecnico'],
+    { id: 'caja-tecnico', label: 'Ingresos y gastos', icon: 'wallet', roles: ['admin'],
       desc: 'Registro en vivo de ingresos y gastos del técnico, con balance del día y del mes.' },
     { sep: '' },
     { id: 'ajustes', label: 'Ajustes', icon: 'settings', roles: ['admin'] }
@@ -110,6 +110,8 @@
       U.$('#side-avatar').textContent = U.iniciales(u.nombre);
       U.$('#side-name').textContent = u.nombre;
       U.$('#side-role').textContent = ROL[u.rol] || u.rol;
+
+      if (u.rol === 'tecnico') { location.replace('tecnico/'); return; } // el técnico usa su propia app
 
       if (u.rol === 'empleado') {
         U.$('#nav').innerHTML = ''; U.$('#bottomnav').innerHTML = '';

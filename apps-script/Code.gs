@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '4.0.0-fase45';
+const APP_VERSION = '5.1.0-tecnico';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -91,11 +91,14 @@ function rutas_() {
     'tec.cliente.save': { fn: tecClienteSave_, roles: ['admin', 'tecnico'] },
     'tec.equipo.save':  { fn: tecEquipoSave_, roles: ['admin', 'tecnico'] },
     'tec.agenda':       { fn: tecAgenda_, roles: ['admin', 'tecnico'] },
+    'tec.evento.save':  { fn: tecEventoSave_, roles: ['admin', 'tecnico'] },
+    'tec.evento.estado':{ fn: tecEventoEstado_, roles: ['admin', 'tecnico'] },
     'tec.visitas':      { fn: tecVisitasList_, roles: ['admin', 'tecnico'] },
     'tec.visita.get':   { fn: tecVisitaGet_, roles: ['admin', 'tecnico'] },
     'tec.visita.crear': { fn: tecVisitaCrear_, roles: ['admin', 'tecnico'] },
     'tec.visita.pdf':   { fn: tecVisitaPdf_, roles: ['admin', 'tecnico'] },
     'tec.tecnicos':     { fn: tecTecnicos_, roles: ['admin'] },
+    'tec.resumen':      { fn: tecResumen_, roles: ['admin', 'tecnico'] },
     'caja.list':        { fn: cajaList_, roles: ['admin', 'tecnico'] },
     'caja.agregar':     { fn: cajaAgregar_, roles: ['admin', 'tecnico'] },
     'caja.borrar':      { fn: cajaBorrar_, roles: ['admin', 'tecnico'] },

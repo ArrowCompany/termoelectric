@@ -30,10 +30,15 @@ function buscarProducto_(codigo) {
   })[0] || null;
 }
 
-function productosList_() {
+function productosList_(d, u) {
+  const tecnico = u && u.rol === 'tecnico';
   return leerTabla_('Productos')
     .filter(function (p) { return bool_(p.Activo, true); })
-    .map(prodPublico_);
+    .map(function (p) {
+      const o = prodPublico_(p);
+      if (tecnico) { delete o.Costo; } // el técnico solo ve lo necesario para usar repuestos
+      return o;
+    });
 }
 
 function generarCodigo_(categoria) {
