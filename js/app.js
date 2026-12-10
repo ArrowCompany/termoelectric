@@ -16,12 +16,12 @@
       desc: 'Luz, alquiler, empleados, comida… con comprobante y gastos que se repiten cada mes.' },
     { id: 'resumen', label: 'Ganancia real', icon: 'chart', roles: ['admin'], fase: 3,
       desc: 'Ventas − costo de lo vendido − gastos = ganancia real del mes.' },
-    { id: 'empleados', label: 'Empleados', icon: 'clock', roles: ['admin'], fase: 4,
+    { id: 'empleados', label: 'Empleados', icon: 'clock', roles: ['admin'],
       desc: 'Horarios, marcas con foto y GPS, horas extra, atrasos y rol de pago en PDF.' },
     { sep: 'Servicio técnico' },
-    { id: 'tecnico', label: 'App del técnico', icon: 'wrench', roles: ['admin', 'tecnico'], fase: 5,
+    { id: 'tecnico', label: 'App del técnico', icon: 'wrench', roles: ['admin', 'tecnico'],
       desc: 'Clientes con sus equipos, agenda de visitas, firma del cliente y PDF del servicio.' },
-    { id: 'caja-tecnico', label: 'Ingresos y gastos', icon: 'wallet', roles: ['admin', 'tecnico'], fase: 5,
+    { id: 'caja-tecnico', label: 'Ingresos y gastos', icon: 'wallet', roles: ['admin', 'tecnico'],
       desc: 'Registro en vivo de ingresos y gastos del técnico, con balance del día y del mes.' },
     { sep: '' },
     { id: 'ajustes', label: 'Ajustes', icon: 'settings', roles: ['admin'] }
@@ -116,7 +116,7 @@
         U.$('#page-title').textContent = 'Marcar asistencia';
         U.$('#view').innerHTML = `<div class="card soon"><div class="ic ic dark">${U.icon('clock')}</div>
           <h2>Tu acceso es la página de marcar</h2>
-          <p>Para registrar tu entrada y salida usa la página de empleados (disponible en la Fase 4).</p>
+          <p>Para registrar tu entrada y salida usa la página de empleados, con foto y GPS.</p>
           <p><a class="btn btn-gold" href="empleados/">Ir a marcar</a></p></div>`;
         return;
       }
@@ -140,7 +140,7 @@
       ).join('');
 
       const mods = NAV.filter((n) => n.id && n.roles.includes(App.user.rol));
-      const prioridad = { admin: ['ventas', 'inventario', 'clientes', 'inicio'], vendedor: ['ventas', 'inventario', 'clientes', 'inicio'], tecnico: ['inicio', 'tecnico', 'caja-tecnico'] }[App.user.rol] || [];
+      const prioridad = { admin: ['ventas', 'inventario', 'clientes', 'inicio'], vendedor: ['ventas', 'inventario', 'clientes', 'inicio'], tecnico: ['tecnico', 'caja-tecnico', 'inicio'] }[App.user.rol] || [];
       const abajo = prioridad.map((id) => mods.find((m) => m.id === id)).filter(Boolean);
       const corto = { 'caja-tecnico': 'Caja', tecnico: 'Técnico', gastos: 'Gastos' };
       U.$('#bottomnav').innerHTML = abajo.map((n) =>
@@ -171,8 +171,8 @@
       let { id, params } = App.parseHash();
       let item = NAV.find((n) => n.id === id);
       if (!item || !App.puede(id)) {
-        // Pantalla de arranque: Ventas para admin y vendedor; Inicio para los demás
-        id = App.puede('ventas') ? 'ventas' : 'inicio'; item = NAV.find((n) => n.id === id);
+        // Pantalla de arranque: Ventas para admin y vendedor; App del técnico para el técnico
+        id = App.puede('ventas') ? 'ventas' : App.puede('tecnico') ? 'tecnico' : 'inicio'; item = NAV.find((n) => n.id === id);
         history.replaceState(null, '', '#/' + id);
       }
       U.$$('#nav a, #bottomnav a').forEach((a) => a.classList.toggle('active', a.dataset.id === id));

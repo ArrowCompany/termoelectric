@@ -47,10 +47,11 @@ const SCHEMA = {
   // ---- Fase 5: Técnico ----
   ClientesTec:     ['Id', 'Nombre', 'WhatsApp', 'Direccion', 'Referencia', 'Lat', 'Lng', 'Notas', 'Creado'],
   Equipos:         ['Id', 'ClienteId', 'Tipo', 'BTU', 'Marca', 'Ubicacion', 'Notas'],
-  Visitas:         ['Id', 'Fecha', 'Tecnico', 'ClienteId', 'Cliente', 'EquipoId', 'TipoServicio', 'Observaciones',
-                    'Monto', 'Metodo', 'FotosIds', 'FirmaId', 'PdfId', 'PdfUrl', 'ProximaVisita', 'Estado'],
+  Visitas:         ['Id', 'Fecha', 'Tecnico', 'TecnicoNombre', 'ClienteId', 'Cliente', 'WhatsApp', 'EquipoId', 'Equipo',
+                    'TipoServicio', 'Observaciones', 'ManoObra', 'Repuestos', 'Monto', 'Metodo', 'FotosIds', 'FotosUrls',
+                    'FirmaId', 'FirmaUrl', 'PdfId', 'PdfUrl', 'ProximaVisita', 'IntervaloMeses', 'Estado'],
   VisitaRepuestos: ['VisitaId', 'Codigo', 'Producto', 'Cantidad', 'Precio'],
-  TecnicoMovs:     ['Id', 'Fecha', 'Tecnico', 'Tipo', 'Categoria', 'Descripcion', 'Monto', 'FotoId', 'FotoUrl',
+  TecnicoMovs:     ['Id', 'Fecha', 'Tecnico', 'TecnicoNombre', 'Tipo', 'Categoria', 'Descripcion', 'Monto', 'FotoId', 'FotoUrl',
                     'Origen', 'Referencia']
 };
 
@@ -59,7 +60,7 @@ const COLUMNAS_TEXTO = {
   Productos: ['Codigo'], Movimientos: ['Codigo'], Alertas: ['Codigo'], VentaDetalle: ['Numero', 'Codigo'],
   Ventas: ['Numero', 'WhatsApp', 'CedulaRuc', 'NumTransferencia'], Abonos: ['Numero', 'NumTransferencia'], Clientes: ['WhatsApp', 'CedulaRuc'], Proveedores: ['WhatsApp'],
   ProveedorPrecios: ['Codigo'], Compras: ['Codigo'], Empleados: ['WhatsApp', 'HoraEntrada', 'HoraSalida'],
-  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Usuarios: ['Usuario']
+  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Visitas: ['WhatsApp'], Equipos: ['BTU'], Usuarios: ['Usuario']
 };
 
 const CONFIG_INICIAL = [
@@ -77,6 +78,7 @@ const CONFIG_INICIAL = [
   ['LOCAL_LNG', -79.922359, 'Longitud del local (fase 4)'],
   ['RADIO_MARCA_M', 100, 'Distancia máxima permitida para marcar (m)'],
   ['CORRELATIVO_VENTA', 0, 'Último número de nota de venta (no editar a mano)'],
+  ['CORRELATIVO_SERVICIO', 0, 'Último número de servicio técnico (no editar a mano)'],
   ['NOTA_PIE', 'Gracias por su preferencia. Revise su producto antes de salir del local.', 'Texto al pie de la nota de venta'],
   ['LOGO_ID', '', 'Logo de los PDF en Drive (se carga solo al entrar como admin)']
 ];
@@ -124,6 +126,7 @@ function setup() {
 
   if (ss.getSheetByName('Productos').getLastRow() < 2) cargarDatosDePrueba();
   if (ss.getSheetByName('Clientes').getLastRow() < 2) cargarClientesDePrueba();
+  cargarDemoFase45();
 
   Logger.log('✅ Setup listo. Usuarios: admin/1234, vendedor/1111, tecnico/2222 (cámbialos en Ajustes).');
   Logger.log('📁 Carpeta de Drive: ' + carpetaRaiz_().getUrl());
@@ -157,7 +160,7 @@ function desbloquearUsuarios() {
  * Versión del esquema de hojas. Al subirla, la próxima petición a la API crea
  * solas las hojas/columnas nuevas (no hace falta volver a ejecutar setup).
  */
-const ESQUEMA_VERSION = 3;
+const ESQUEMA_VERSION = 5;
 
 function asegurarEsquema_() {
   const props = PropertiesService.getScriptProperties();
@@ -166,6 +169,7 @@ function asegurarEsquema_() {
     if (Number(props.getProperty('ESQUEMA_V') || 0) >= ESQUEMA_VERSION) return;
     sincronizarEsquema_(ss_());
     props.setProperty('ESQUEMA_V', String(ESQUEMA_VERSION));
+    try { cargarDemoFase45(); } catch (e) { console.error('demo fase 4/5', e); }
   });
 }
 
@@ -237,6 +241,61 @@ function cargarClientesDePrueba() {
     Utilities.sleep(5);
   });
   Logger.log('Se cargaron 5 clientes de prueba.');
+}
+
+/**
+ * Datos de ejemplo de fases 4 y 5 (solo si las hojas están vacías):
+ * 2 empleados (PIN 1234) con marcas de la semana pasada, 3 clientes del técnico con equipos y visitas.
+ */
+function cargarDemoFase45() {
+  const hoy = new Date();
+  const dia = function (n, h, m) { const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + n, h || 12, m || 0); return d; };
+  if (hoja_('Empleados').getLastRow() < 2) {
+    const emps = [['E-DEMO1', 'Pedro Gómez', 'Ayudante de taller', '0991112233', 180, 5],
+                  ['E-DEMO2', 'María Salazar', 'Atención al cliente', '0982223344', 150, 4]];
+    emps.forEach(function (e) {
+      agregarFila_('Empleados', { Id: e[0], Nombre: e[1], Cargo: e[2], WhatsApp: e[3], HoraEntrada: '08:00', HoraSalida: '18:00',
+        SueldoSemanal: e[4], ValorHoraExtra: e[5], PinHash: hashPin_('1234'), Activo: true });
+    });
+    // Semana pasada: lunes a viernes. Pedro llega tarde el martes y se queda 2 h extra el jueves y viernes.
+    const lunesPasado = -((hoy.getDay() + 6) % 7) - 7;
+    const lat = num_(cfg_('LOCAL_LAT', -2.170998)), lng = num_(cfg_('LOCAL_LNG', -79.922359));
+    const plan = { 'E-DEMO1': [[8, 0, 18, 0], [8, 25, 18, 0], [7, 55, 18, 0], [8, 0, 20, 0], [8, 5, 20, 0]],
+                   'E-DEMO2': [[7, 58, 18, 0], [8, 0, 18, 30], [8, 40, 18, 0], [8, 0, 18, 0], [7, 59, 18, 0]] };
+    emps.forEach(function (e) {
+      plan[e[0]].forEach(function (h, i) {
+        [['Entrada', h[0], h[1]], ['Salida', h[2], h[3]]].forEach(function (t, j) {
+          const lejos = e[0] === 'E-DEMO2' && i === 2 && j === 0; // una marca lejos del local (para ver el rojo)
+          agregarFila_('Marcas', { Id: 'MK-DEMO-' + e[0].slice(-1) + i + j, Fecha: dia(lunesPasado + i, t[1], t[2]), EmpleadoId: e[0], Empleado: e[1],
+            Tipo: t[0], Lat: lejos ? lat + 0.004 : lat + 0.0002, Lng: lejos ? lng + 0.003 : lng, PrecisionM: 12, DistanciaM: lejos ? 555 : 22,
+            FotoId: '', FotoUrl: '', Nota: lejos ? 'Pasé comprando repuestos' : (t[0] === 'Entrada' ? 'Llegué al local' : 'Salgo'),
+            Estado: lejos ? 'Pendiente' : 'Aprobada', RevisadoPor: lejos ? '' : 'Administrador' });
+        });
+      });
+    });
+  }
+  if (hoja_('ClientesTec').getLastRow() < 2) {
+    const cs = [['CT-DEMO1', 'Jorge Andrade', '0995556677', 'Urdesa Central, calle Las Monjas 214', 'Casa blanca, portón negro'],
+                ['CT-DEMO2', 'Restaurante El Manglar', '0984443322', 'Malecón del Salado, local 5', 'Junto a la farmacia'],
+                ['CT-DEMO3', 'Patricia León', '0967778899', 'Samanes 4, mz 210 villa 8', '']];
+    cs.forEach(function (c) { agregarFila_('ClientesTec', { Id: c[0], Nombre: c[1], WhatsApp: c[2], Direccion: c[3], Referencia: c[4], Lat: '', Lng: '', Notas: '', Creado: dia(-120) }); });
+    const eqs = [['EQ-DEMO1', 'CT-DEMO1', 'Split', '12.000', 'LG', 'Dormitorio'], ['EQ-DEMO2', 'CT-DEMO1', 'Split', '18.000', 'Samsung', 'Sala'],
+                 ['EQ-DEMO3', 'CT-DEMO2', 'Cassette', '36.000', 'Midea', 'Comedor'], ['EQ-DEMO4', 'CT-DEMO3', 'Mini split', '12.000', 'Gree', 'Oficina']];
+    eqs.forEach(function (q) { agregarFila_('Equipos', { Id: q[0], ClienteId: q[1], Tipo: q[2], BTU: "'" + q[3], Marca: q[4], Ubicacion: q[5], Notas: '' }); });
+    const fmt = function (d) { return Utilities.formatDate(d, TZ, 'yyyy-MM-dd'); };
+    const vs = [['S-DEMO1', -95, 'CT-DEMO1', 'Jorge Andrade', 'EQ-DEMO1', 'Split 12.000 BTU LG (Dormitorio)', 'Limpieza', 35, 3, -5],
+                ['S-DEMO2', -60, 'CT-DEMO2', 'Restaurante El Manglar', 'EQ-DEMO3', 'Cassette 36.000 BTU Midea (Comedor)', 'Mantenimiento preventivo', 80, 3, 2],
+                ['S-DEMO3', -2, 'CT-DEMO3', 'Patricia León', 'EQ-DEMO4', 'Mini split 12.000 BTU Gree (Oficina)', 'Instalación', 120, 4, 120]];
+    vs.forEach(function (v) {
+      agregarFila_('Visitas', { Id: v[0], Fecha: dia(v[1], 10), Tecnico: 'tecnico', TecnicoNombre: 'Técnico', ClienteId: v[2], Cliente: v[3], WhatsApp: '',
+        EquipoId: v[4], Equipo: v[5], TipoServicio: v[6], Observaciones: 'Servicio de ejemplo (datos de prueba).', ManoObra: v[7], Repuestos: 0, Monto: v[7],
+        Metodo: 'Efectivo', FotosIds: '', FotosUrls: '', FirmaId: '', FirmaUrl: '', PdfId: '', PdfUrl: '', ProximaVisita: fmt(dia(v[9])), IntervaloMeses: v[8], Estado: 'Realizada' });
+      agregarFila_('TecnicoMovs', { Id: 'TM-' + v[0], Fecha: dia(v[1], 10), Tecnico: 'tecnico', TecnicoNombre: 'Técnico', Tipo: 'Ingreso', Categoria: 'Servicio',
+        Descripcion: v[6] + ' · ' + v[3], Monto: v[7], FotoId: '', FotoUrl: '', Origen: 'Visita', Referencia: v[0] });
+    });
+    agregarFila_('TecnicoMovs', { Id: 'TM-DEMO-G1', Fecha: dia(0, 9), Tecnico: 'tecnico', TecnicoNombre: 'Técnico', Tipo: 'Gasto', Categoria: 'Gasolina',
+      Descripcion: 'Gasolina de la moto', Monto: 5, FotoId: '', FotoUrl: '', Origen: 'Manual', Referencia: '' });
+  }
 }
 
 /** [Codigo, Nombre, Categoria, Marca, Unidad, Stock, StockMin, Costo, Precio, Ubicacion] */

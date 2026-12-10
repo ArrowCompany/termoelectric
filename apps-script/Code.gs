@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '2.1.0-fase2';
+const APP_VERSION = '4.0.0-fase45';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -71,6 +71,34 @@ function rutas_() {
     // Clientes (fase 2)
     'clientes.list':    { fn: clientesList_, roles: ['admin', 'vendedor'] },
     'clientes.save':    { fn: clienteSave_, roles: ['admin', 'vendedor'] },
+
+    // Empleados (fase 4) — vista del dueño
+    'empleados.list':   { fn: empleadosList_, roles: ['admin'] },
+    'empleados.save':   { fn: empleadoSave_, roles: ['admin'] },
+    'empleados.semana': { fn: empleadosSemana_, roles: ['admin'] },
+    'marcas.list':      { fn: marcasList_, roles: ['admin'] },
+    'marcas.revisar':   { fn: marcaRevisar_, roles: ['admin'] },
+    'roles.generar':    { fn: rolGenerar_, roles: ['admin'] },
+
+    // Página /empleados/ (pública: valida el PIN del empleado en cada llamada)
+    'marca.empleados':  { fn: marcaEmpleados_, publico: true },
+    'marca.estado':     { fn: marcaEstado_, publico: true },
+    'marca.registrar':  { fn: marcaRegistrar_, publico: true },
+
+    // App del técnico (fase 5)
+    'tec.catalogos':    { fn: tecCatalogos_, roles: ['admin', 'tecnico'] },
+    'tec.clientes':     { fn: tecClientesList_, roles: ['admin', 'tecnico'] },
+    'tec.cliente.save': { fn: tecClienteSave_, roles: ['admin', 'tecnico'] },
+    'tec.equipo.save':  { fn: tecEquipoSave_, roles: ['admin', 'tecnico'] },
+    'tec.agenda':       { fn: tecAgenda_, roles: ['admin', 'tecnico'] },
+    'tec.visitas':      { fn: tecVisitasList_, roles: ['admin', 'tecnico'] },
+    'tec.visita.get':   { fn: tecVisitaGet_, roles: ['admin', 'tecnico'] },
+    'tec.visita.crear': { fn: tecVisitaCrear_, roles: ['admin', 'tecnico'] },
+    'tec.visita.pdf':   { fn: tecVisitaPdf_, roles: ['admin', 'tecnico'] },
+    'tec.tecnicos':     { fn: tecTecnicos_, roles: ['admin'] },
+    'caja.list':        { fn: cajaList_, roles: ['admin', 'tecnico'] },
+    'caja.agregar':     { fn: cajaAgregar_, roles: ['admin', 'tecnico'] },
+    'caja.borrar':      { fn: cajaBorrar_, roles: ['admin', 'tecnico'] },
 
     // Campanita
     'alertas.list':     { fn: alertasList_, roles: TODOS },

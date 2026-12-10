@@ -10,7 +10,32 @@ Desarrollado por **Arrow Company**.
 
 ---
 
-## Estado: FASE 2 ✅  (Fase 1 ✅)
+## Estado: FASES 4 y 5 ✅  (Fases 1 y 2 ✅ · Fase 3 pendiente)
+
+### Fase 4 — Empleados + página para marcar
+
+| Incluido | Detalle |
+|---|---|
+| Empleados (dueño) | Nombre, cargo, WhatsApp, horario (ej. 08:00 a 18:00), sueldo semanal, valor de la hora extra y PIN para marcar |
+| Tabla semanal | Entrada, salida, horas trabajadas, horas extra (todo lo que pase de la hora de salida) y atrasos en **amarillo**; semana anterior / siguiente |
+| Pago | Sueldo + horas extra × valor = total (ej. $180 + 4 h × $5 = $200) |
+| Rol de pago | PDF con el mismo estilo de la nota (franja oscura, franjas grises) en `Drive/Roles de pago/AÑO/MES`, botón para enviarlo por WhatsApp al empleado. **Entra solo como gasto** (hoja Gastos, categoría Empleados); si se regenera, no se duplica |
+| Revisión de marcas | Foto, hora, distancia al local y nota, con **Aprobar / Rechazar**. En **rojo** las marcas a más de 100 m (o sin GPS). Las rechazadas no cuentan en la semana |
+| Página `/empleados/` | El empleado toca su nombre → PIN → ENTRADA o SALIDA → **foto con la cámara en vivo** (no hay opción de galería) + nota + GPS → confirmación con la hora, mini mapa y distancia. **La hora la pone el servidor.** 5 PIN errados = 10 min de bloqueo |
+| Link para empleados | `https://arrowcompany.github.io/termoelectric/empleados/` (también en *Empleados → pestaña Empleados → Copiar*) |
+
+### Fase 5 — App del técnico + Ingresos y gastos
+
+| Incluido | Detalle |
+|---|---|
+| Clientes del técnico | Con sus equipos (Split, Central, Ventana, Mini split, Cassette, Otro · BTU 12.000/18.000/24.000/36.000), dirección, referencia y ubicación GPS opcional; historial de visitas |
+| Agenda | Próximos mantenimientos, **vencidas en rojo**; botones Avisar por WhatsApp, Mapa y Atender |
+| Nueva visita | Cliente y equipo, tipo de servicio (Instalación, Limpieza, Revisión técnica, Fuga de gas, Mantenimiento preventivo, Reparación, Otro), observaciones, hasta 6 fotos, **repuestos del inventario** (se descuentan con `moverStock_` y disparan alertas), mano de obra, método de pago y **firma del cliente** en pantalla |
+| Al guardar | N° correlativo S-000001…, PDF del servicio (fotos + firma) en `Drive/Servicios técnicos/AÑO/MES`, botón de WhatsApp al cliente con el link y **próximo mantenimiento** a 3, 4, 5 o 10 meses, o fecha personalizada |
+| Ingresos y gastos | En vivo (se actualiza cada 30 s): ingresos automáticos de cada visita, ingresos manuales (ej. flete $10) y gastos (Comida, Gasolina, Repuestos, Agua/bebidas, Implementos de trabajo, Otro) con foto opcional. Totales Ingresos · Gastos · **Balance**, de hoy, del mes y del mes anterior |
+| Supervisor | El admin ve los registros de cada técnico (filtro por técnico). Los gastos del técnico **también se suman a Gastos del local** |
+
+**Datos de prueba (se cargan solos):** empleados *Pedro Gómez* y *María Salazar* (PIN **1234**) con marcas de la semana pasada; 3 clientes del técnico con equipos y visitas (una vencida).
 
 ### Fase 2 — Ventas + nota de venta PDF + WhatsApp + Clientes
 
@@ -63,11 +88,15 @@ Desarrollado por **Arrow Company**.
 │   ├── api.js              ← conexión con Apps Script
 │   ├── mock.js             ← modo demo (datos de prueba)
 │   ├── app.js              ← login, menú, rutas, campanita
+│   ├── marcar.js           ← página /empleados/ (cámara, GPS, PIN)
 │   └── views/
 │       ├── inicio.js
 │       ├── inventario.js
 │       ├── ventas.js       ← punto de venta + registro de notas (fase 2)
 │       ├── clientes.js     ← clientes y ranking (fase 2)
+│       ├── empleados.js    ← semana, marcas, rol de pago (fase 4)
+│       ├── tecnico.js      ← app del técnico (fase 5)
+│       ├── caja-tecnico.js ← ingresos y gastos del técnico (fase 5)
 │       └── ajustes.js
 │   └── nota-template.js    ← copia de NotaVenta.gs para la vista previa del modo demo
 ├── apps-script/            ← código del backend (se copia a Apps Script, NO se ejecuta en GitHub)
@@ -81,8 +110,11 @@ Desarrollado por **Arrow Company**.
 │   ├── Ventas.gs           ← nota de venta, correlativo, PDF, registro (fase 2)
 │   ├── Clientes.gs         ← clientes, WhatsApp, ranking (fase 2)
 │   ├── NotaVenta.gs        ← diseño del PDF de la nota de venta (fase 2)
+│   ├── Pdf.gs              ← piezas comunes de los PDF (rol de pago, servicio)
+│   ├── Empleados.gs        ← empleados, marcas, semana, rol de pago (fase 4)
+│   ├── Tecnico.gs          ← clientes/equipos, agenda, visitas, caja del técnico (fase 5)
 │   └── Setup.gs            ← crea hojas y datos de prueba
-└── empleados/              ← (Fase 4) página para marcar
+└── empleados/index.html   ← página para marcar (fase 4)
 ```
 
 ### Hojas de Google Sheets
@@ -206,6 +238,7 @@ Usa la cuenta de Google **del negocio** (será la que envíe los correos y guard
 Con `API_URL: ''` el sistema funciona solo en el navegador con datos de prueba (usuarios `admin`/1234, `vendedor`/1111, `tecnico`/2222).
 Para abrirlo en la PC sin GitHub hace falta un servidor local, por ejemplo: `python -m http.server 8000` dentro de la carpeta y abrir `http://localhost:8000`.
 Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mock.reset()`.
+> El modo demo cubre las fases 1 y 2. Empleados, la página de marcar y la app del técnico funcionan con el backend real (ya publicado).
 
 ---
 
