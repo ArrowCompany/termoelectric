@@ -21,7 +21,11 @@ const SCHEMA = {
   // ---- Fase 2: Ventas y Clientes ----
   Clientes:        ['Id', 'Nombre', 'WhatsApp', 'CedulaRuc', 'Direccion', 'Email', 'Descuento', 'Creado'],
   Ventas:          ['Numero', 'Fecha', 'ClienteId', 'Cliente', 'WhatsApp', 'CedulaRuc', 'Total', 'Recibido',
-                    'Vuelto', 'Metodo', 'PdfId', 'PdfUrl', 'Usuario', 'Estado'],
+                    'Vuelto', 'Metodo', 'PdfId', 'PdfUrl', 'Usuario', 'Estado',
+                    'Subtotal', 'Descuento', 'Pagado', 'Saldo', 'EstadoPago', 'Entrega', 'FechaEntrega',
+                    'Banco', 'NumTransferencia', 'ComprobanteId', 'ComprobanteUrl'],
+  Abonos:          ['Id', 'Fecha', 'Numero', 'Monto', 'Metodo', 'Banco', 'NumTransferencia',
+                    'ComprobanteId', 'ComprobanteUrl', 'Usuario'],
   VentaDetalle:    ['Numero', 'Codigo', 'Producto', 'Unidad', 'Cantidad', 'Precio', 'Costo', 'Total'],
 
   // ---- Fase 3: Compras y Gastos ----
@@ -53,7 +57,7 @@ const SCHEMA = {
 // Columnas que deben guardarse como TEXTO (para no perder ceros a la izquierda).
 const COLUMNAS_TEXTO = {
   Productos: ['Codigo'], Movimientos: ['Codigo'], Alertas: ['Codigo'], VentaDetalle: ['Numero', 'Codigo'],
-  Ventas: ['Numero', 'WhatsApp', 'CedulaRuc'], Clientes: ['WhatsApp', 'CedulaRuc'], Proveedores: ['WhatsApp'],
+  Ventas: ['Numero', 'WhatsApp', 'CedulaRuc', 'NumTransferencia'], Abonos: ['Numero', 'NumTransferencia'], Clientes: ['WhatsApp', 'CedulaRuc'], Proveedores: ['WhatsApp'],
   ProveedorPrecios: ['Codigo'], Compras: ['Codigo'], Empleados: ['WhatsApp', 'HoraEntrada', 'HoraSalida'],
   ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Usuarios: ['Usuario']
 };
@@ -90,32 +94,11 @@ function setup() {
   PropertiesService.getScriptProperties().setProperty('SS_ID', ss.getId());
   sal_();
 
-  Object.keys(SCHEMA).forEach(function (nombre) {
-    let sh = ss.getSheetByName(nombre);
-    const cols = SCHEMA[nombre];
-    if (!sh) {
-      sh = ss.insertSheet(nombre);
-      sh.getRange(1, 1, 1, cols.length).setValues([cols]);
-    } else {
-      // Agrega columnas que falten (actualizaciones de fases siguientes)
-      const lastCol = Math.max(sh.getLastColumn(), 1);
-      const actuales = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
-      const faltan = cols.filter(function (c) { return actuales.indexOf(c) === -1; });
-      if (faltan.length) {
-        const inicio = actuales.join('') === '' ? 1 : lastCol + 1;
-        sh.getRange(1, inicio, 1, faltan.length).setValues([faltan]);
-      }
-    }
-    const total = sh.getLastColumn();
-    sh.getRange(1, 1, 1, total).setFontWeight('bold').setBackground('#0b0d12').setFontColor('#f5b301');
-    sh.setFrozenRows(1);
-    (COLUMNAS_TEXTO[nombre] || []).forEach(function (c) {
-      const idx = sh.getRange(1, 1, 1, total).getValues()[0].indexOf(c);
-      if (idx >= 0) sh.getRange(2, idx + 1, sh.getMaxRows() - 1, 1).setNumberFormat('@');
-    });
-  });
+  sincronizarEsquema_(ss);
+  PropertiesService.getScriptProperties().setProperty('ESQUEMA_V', String(ESQUEMA_VERSION));
 
   // Quita la "Hoja 1" vacía si existe
+
   ['Hoja 1', 'Sheet1', 'Hoja1'].forEach(function (n) {
     const sh = ss.getSheetByName(n);
     if (sh && ss.getSheets().length > 1 && sh.getLastRow() === 0) ss.deleteSheet(sh);
@@ -168,6 +151,50 @@ function desbloquearUsuarios() {
   nombres.push('fail_admin', 'fail_administrador', 'fail_vendedor', 'fail_tecnico');
   CacheService.getScriptCache().removeAll(nombres);
   Logger.log('✅ Usuarios desbloqueados: ' + nombres.map(function (n) { return n.slice(5); }).join(', '));
+}
+
+/**
+ * Versión del esquema de hojas. Al subirla, la próxima petición a la API crea
+ * solas las hojas/columnas nuevas (no hace falta volver a ejecutar setup).
+ */
+const ESQUEMA_VERSION = 3;
+
+function asegurarEsquema_() {
+  const props = PropertiesService.getScriptProperties();
+  if (Number(props.getProperty('ESQUEMA_V') || 0) >= ESQUEMA_VERSION) return;
+  conLock_(function () {
+    if (Number(props.getProperty('ESQUEMA_V') || 0) >= ESQUEMA_VERSION) return;
+    sincronizarEsquema_(ss_());
+    props.setProperty('ESQUEMA_V', String(ESQUEMA_VERSION));
+  });
+}
+
+/** Crea las hojas que falten y agrega las columnas nuevas al final (nunca borra). */
+function sincronizarEsquema_(ss) {
+  Object.keys(SCHEMA).forEach(function (nombre) {
+    let sh = ss.getSheetByName(nombre);
+    const cols = SCHEMA[nombre];
+    if (!sh) {
+      sh = ss.insertSheet(nombre);
+      sh.getRange(1, 1, 1, cols.length).setValues([cols]);
+    } else {
+      // Agrega columnas que falten (actualizaciones de fases siguientes)
+      const lastCol = Math.max(sh.getLastColumn(), 1);
+      const actuales = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+      const faltan = cols.filter(function (c) { return actuales.indexOf(c) === -1; });
+      if (faltan.length) {
+        const inicio = actuales.join('') === '' ? 1 : lastCol + 1;
+        sh.getRange(1, inicio, 1, faltan.length).setValues([faltan]);
+      }
+    }
+    const total = sh.getLastColumn();
+    sh.getRange(1, 1, 1, total).setFontWeight('bold').setBackground('#0b0d12').setFontColor('#f5b301');
+    sh.setFrozenRows(1);
+    (COLUMNAS_TEXTO[nombre] || []).forEach(function (c) {
+      const idx = sh.getRange(1, 1, 1, total).getValues()[0].indexOf(c);
+      if (idx >= 0) sh.getRange(2, idx + 1, sh.getMaxRows() - 1, 1).setNumberFormat('@');
+    });
+  });
 }
 
 function cargarDatosDePrueba() {

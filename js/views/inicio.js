@@ -15,7 +15,7 @@
         <h1>${saludo}, ${U.esc(u.nombre.split(' ')[0])}</h1>
         <p>${new Date().toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${U.esc(App.ROL[u.rol])}</p>
       </div>
-      ${App.puede('ventas') ? `<div class="kpis two" id="ini-ventas">${'<div class="kpi skel" style="height:96px"></div>'.repeat(2)}</div>` : ''}
+      ${App.puede('ventas') ? `<div class="kpis" id="ini-ventas">${'<div class="kpi skel" style="height:96px"></div>'.repeat(4)}</div>` : ''}
       ${verInv ? `<div class="kpis" id="ini-kpis">${'<div class="kpi skel" style="height:108px"></div>'.repeat(4)}</div>` : ''}
       <div class="two-col">
         ${verInv ? `<div class="card"><h3 class="card-title">${U.icon('alert')} Por reponer<span class="sp"></span>
@@ -32,7 +32,9 @@
         if (!box) return;
         box.innerHTML = `
           <a class="kpi" href="#/ventas?tab=notas" style="text-decoration:none;color:inherit"><span class="ic ok">${U.icon('cart')}</span><span class="lbl">Ventas de hoy · ${r.hoy.cantidad} ${r.hoy.cantidad === 1 ? 'nota' : 'notas'}</span><span class="val">${U.money(r.hoy.total)}</span></a>
-          <div class="kpi"><span class="ic dark">${U.icon('chart')}</span><span class="lbl">Ventas del mes · ${r.mes.cantidad} ${r.mes.cantidad === 1 ? 'nota' : 'notas'}</span><span class="val">${U.money(r.mes.total)}</span></div>`;
+          <div class="kpi"><span class="ic dark">${U.icon('chart')}</span><span class="lbl">Ventas del mes · ${r.mes.cantidad} ${r.mes.cantidad === 1 ? 'nota' : 'notas'}</span><span class="val">${U.money(r.mes.total)}</span></div>
+          <a class="kpi" href="#/ventas?tab=notas&per=pend" style="text-decoration:none;color:inherit"><span class="ic bad">${U.icon('dollar')}</span><span class="lbl">Por cobrar · ${r.notasSaldo || 0} ${r.notasSaldo === 1 ? 'nota' : 'notas'}</span><span class="val">${U.money(r.porCobrar || 0)}</span></a>
+          <a class="kpi" href="#/ventas?tab=notas&per=pend" style="text-decoration:none;color:inherit"><span class="ic warn">${U.icon('truck')}</span><span class="lbl">Por entregar</span><span class="val">${r.porEntregar || 0}</span></a>`;
       }).catch(() => {});
     }
     if (!verInv) return;

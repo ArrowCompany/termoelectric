@@ -4,10 +4,10 @@
  */
 (function () {
   const NAV = [
+    { id: 'ventas', label: 'Ventas', icon: 'cart', roles: ['admin', 'vendedor'] },
     { id: 'inicio', label: 'Inicio', icon: 'home', roles: ['admin', 'vendedor', 'tecnico'] },
     { sep: 'Tienda' },
     { id: 'inventario', label: 'Inventario', icon: 'box', roles: ['admin', 'vendedor'] },
-    { id: 'ventas', label: 'Ventas', icon: 'cart', roles: ['admin', 'vendedor'] },
     { id: 'clientes', label: 'Clientes', icon: 'users', roles: ['admin', 'vendedor'] },
     { sep: 'Administración' },
     { id: 'compras', label: 'Compras', icon: 'truck', roles: ['admin'], fase: 3,
@@ -140,7 +140,7 @@
       ).join('');
 
       const mods = NAV.filter((n) => n.id && n.roles.includes(App.user.rol));
-      const prioridad = { admin: ['inicio', 'inventario', 'ventas', 'gastos'], vendedor: ['inicio', 'inventario', 'ventas', 'clientes'], tecnico: ['inicio', 'tecnico', 'caja-tecnico'] }[App.user.rol] || [];
+      const prioridad = { admin: ['ventas', 'inventario', 'clientes', 'inicio'], vendedor: ['ventas', 'inventario', 'clientes', 'inicio'], tecnico: ['inicio', 'tecnico', 'caja-tecnico'] }[App.user.rol] || [];
       const abajo = prioridad.map((id) => mods.find((m) => m.id === id)).filter(Boolean);
       const corto = { 'caja-tecnico': 'Caja', tecnico: 'Técnico', gastos: 'Gastos' };
       U.$('#bottomnav').innerHTML = abajo.map((n) =>
@@ -171,8 +171,9 @@
       let { id, params } = App.parseHash();
       let item = NAV.find((n) => n.id === id);
       if (!item || !App.puede(id)) {
-        id = 'inicio'; item = NAV[0];
-        history.replaceState(null, '', '#/inicio');
+        // Pantalla de arranque: Ventas para admin y vendedor; Inicio para los demás
+        id = App.puede('ventas') ? 'ventas' : 'inicio'; item = NAV.find((n) => n.id === id);
+        history.replaceState(null, '', '#/' + id);
       }
       U.$$('#nav a, #bottomnav a').forEach((a) => a.classList.toggle('active', a.dataset.id === id));
       U.$('#page-title').textContent = item.label;

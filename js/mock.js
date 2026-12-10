@@ -125,6 +125,46 @@
       v._items.forEach((it) => db.ventaDetalle.push(Object.assign({ Numero: v.Numero }, it)));
       delete v._items;
     });
+    seedPendientes(db);
+  }
+
+  /** Dos notas de ejemplo con saldo y entrega pendientes (para ver la función de abonos). */
+  function seedPendientes(db) {
+    db.abonos = [];
+    const conCliente = db.ventas.filter((v) => v.ClienteId && v.Total >= 20).slice(-2);
+    conCliente.forEach((v, i) => {
+      const pagado = U.round(Math.floor(v.Total / 2), 2);
+      Object.assign(v, { Subtotal: v.Total, Descuento: 0, Pagado: pagado, Saldo: U.round(v.Total - pagado, 2),
+        EstadoPago: 'Pendiente', Entrega: i === 0 ? 'Pendiente' : 'Entregado', Recibido: v.Metodo === 'Efectivo' ? pagado : 0, Vuelto: 0,
+        Banco: v.Metodo === 'Transferencia' ? 'Pichincha' : '', NumTransferencia: v.Metodo === 'Transferencia' ? String(48213570 + i) : '' });
+      db.abonos.push({ Id: 'AB-demo' + i, Fecha: v.Fecha, Numero: v.Numero, Monto: pagado, Metodo: v.Metodo, Banco: v.Banco,
+        NumTransferencia: v.NumTransferencia, ComprobanteUrl: '', Usuario: v.Usuario });
+    });
+  }
+
+  /** Venta con los campos nuevos (las notas viejas del demo se consideran pagadas y entregadas). */
+  function pubVenta(v) {
+    const o = clone(v);
+    if (o.Subtotal === undefined) o.Subtotal = o.Total;
+    if (o.Descuento === undefined) o.Descuento = 0;
+    if (o.Pagado === undefined) o.Pagado = o.Total;
+    if (o.Saldo === undefined) o.Saldo = U.round(o.Total - o.Pagado, 2);
+    if (!o.Entrega) o.Entrega = 'Entregado';
+    o.Banco = o.Banco || ''; o.NumTransferencia = o.NumTransferencia || ''; o.ComprobanteUrl = o.ComprobanteUrl || '';
+    return o;
+  }
+  function detalleVentaDemo(v) {
+    return { venta: pubVenta(v), detalle: clone(db.ventaDetalle.filter((x) => x.Numero === v.Numero)),
+      abonos: clone((db.abonos || []).filter((a) => a.Numero === v.Numero)), aviso: '' };
+  }
+  function datosTr(d) {
+    if (d.metodo !== 'Transferencia') return { banco: '', num: '' };
+    const num = String(d.numTransferencia || '').replace(/\s+/g, '');
+    if (num) {
+      const usado = db.ventas.find((v) => String(v.NumTransferencia || '') === num) || db.abonos.find((a) => String(a.NumTransferencia || '') === num);
+      if (usado) throw new Error('El N° de transferencia ' + num + ' ya se registró en la nota ' + usado.Numero + '.');
+    }
+    return { banco: String(d.banco || '').trim(), num };
   }
 
   let db = null;
@@ -133,6 +173,7 @@
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
     if (!db) { db = seed(); save(); }
     if (!db.clientes) { seedVentas(db); save(); } // datos demo creados antes de la fase 2
+    if (!db.abonos) { seedPendientes(db); save(); } // antes de descuentos y abonos
     return db;
   }
   function save() {
@@ -273,10 +314,31 @@
         if (p.Stock < usado[l.codigo]) throw new Error(`Stock insuficiente de "${p.Nombre}". Disponible: ${U.qty(p.Stock)} ${U.uni(p.Unidad)}.`);
         return { p, cantidad: l.cantidad, precio: l.precio, total: U.round(l.cantidad * l.precio, 2) };
       });
-      const total = U.round(det.reduce((s, x) => s + x.total, 0), 2);
-      let recibido = d.metodo === 'Efectivo' ? U.round(d.recibido, 2) : total;
-      if (d.metodo === 'Efectivo' && !recibido) recibido = total;
-      if (recibido < total) throw new Error(`El monto recibido (${U.money(recibido)}) es menor al total (${U.money(total)}).`);
+      const subtotal = U.round(det.reduce((s, x) => s + x.total, 0), 2);
+      const descuento = U.round(U.num(d.descuento), 2);
+      if (descuento < 0) throw new Error('El descuento no puede ser negativo.');
+      if (descuento > subtotal) throw new Error(`El descuento (${U.money(descuento)}) es mayor que el subtotal (${U.money(subtotal)}).`);
+      const total = U.round(subtotal - descuento, 2);
+      const esAbono = d.abono === true;
+      let pagado, recibido, vuelto;
+      if (esAbono) {
+        pagado = U.round(U.num(d.monto), 2);
+        if (pagado < 0) throw new Error('El abono no puede ser negativo.');
+        if (pagado >= total) throw new Error('El abono cubre todo el total: elige "Pago completo".');
+        recibido = d.metodo === 'Efectivo' ? pagado : 0; vuelto = 0;
+      } else {
+        pagado = total;
+        recibido = d.metodo === 'Efectivo' ? U.round(d.recibido, 2) : total;
+        if (d.metodo === 'Efectivo' && !recibido) recibido = total;
+        if (recibido < total) throw new Error(`El monto recibido (${U.money(recibido)}) es menor al total (${U.money(total)}).`);
+        vuelto = U.round(recibido - total, 2);
+      }
+      const saldo = U.round(total - pagado, 2);
+      const entrega = d.entrega === 'Pendiente' ? 'Pendiente' : 'Entregado';
+      if ((saldo > 0 || entrega === 'Pendiente') && !String((d.cliente || {}).nombre || '').trim()) {
+        throw new Error('Para dejar saldo o entrega pendiente escribe el nombre del cliente.');
+      }
+      const tr = datosTr(d);
 
       // Cliente
       const c = d.cliente || {};
@@ -301,37 +363,67 @@
         const fila = { Numero: numero, Codigo: x.p.Codigo, Producto: x.p.Nombre, Unidad: x.p.Unidad, Cantidad: x.cantidad, Precio: x.precio, Costo: x.p.Costo, Total: x.total };
         db.ventaDetalle.push(fila); detalle.push(fila);
       });
-      const venta = { Numero: numero, Fecha: iso(new Date()), ClienteId: cli.Id, Cliente: cli.Nombre, WhatsApp: cli.WhatsApp, CedulaRuc: cli.CedulaRuc,
-        Total: total, Recibido: recibido, Vuelto: U.round(recibido - total, 2), Metodo: d.metodo, PdfId: '', PdfUrl: '', Usuario: u.nombre, Estado: 'Emitida' };
+      const ahora = iso(new Date());
+      const comp = d.metodo === 'Transferencia' && d.comprobante ? d.comprobante : '';
+      const venta = { Numero: numero, Fecha: ahora, ClienteId: cli.Id, Cliente: cli.Nombre, WhatsApp: cli.WhatsApp, CedulaRuc: cli.CedulaRuc,
+        Subtotal: subtotal, Descuento: descuento, Total: total, Recibido: recibido, Vuelto: vuelto, Metodo: d.metodo,
+        Pagado: pagado, Saldo: saldo, EstadoPago: saldo > 0 ? 'Pendiente' : 'Pagado', Entrega: entrega, FechaEntrega: entrega === 'Entregado' ? ahora : '',
+        Banco: tr.banco, NumTransferencia: tr.num, ComprobanteUrl: comp,
+        PdfId: '', PdfUrl: '', Usuario: u.nombre, Estado: 'Emitida' };
       db.ventas.push(venta);
-      return { venta: clone(venta), detalle: clone(detalle), productos, alertas, pdfError: '' };
+      if (esAbono && pagado > 0) db.abonos.push({ Id: id('AB'), Fecha: ahora, Numero: numero, Monto: pagado, Metodo: d.metodo, Banco: tr.banco, NumTransferencia: tr.num, ComprobanteUrl: comp, Usuario: u.nombre });
+      return { venta: pubVenta(venta), detalle: clone(detalle), productos, alertas, pdfError: '' };
+    },
+    'ventas.abonar'(d, u) {
+      const v = db.ventas.find((x) => x.Numero === String(d.numero));
+      if (!v) throw new Error('No existe la nota ' + d.numero + '.');
+      if (!['Efectivo', 'Transferencia'].includes(d.metodo)) throw new Error('Elige el método de pago.');
+      const p = pubVenta(v), monto = U.round(U.num(d.monto), 2);
+      if (!(monto > 0)) throw new Error('Escribe el monto del abono.');
+      if (p.Saldo <= 0) throw new Error('La nota ' + p.Numero + ' ya está pagada.');
+      if (monto > p.Saldo) throw new Error(`El abono (${U.money(monto)}) es mayor que el saldo (${U.money(p.Saldo)}).`);
+      const tr = datosTr(d);
+      v.Pagado = U.round(p.Pagado + monto, 2); v.Saldo = U.round(p.Total - v.Pagado, 2); v.EstadoPago = v.Saldo > 0 ? 'Pendiente' : 'Pagado';
+      db.abonos.push({ Id: id('AB'), Fecha: iso(new Date()), Numero: v.Numero, Monto: monto, Metodo: d.metodo, Banco: tr.banco, NumTransferencia: tr.num,
+        ComprobanteUrl: d.metodo === 'Transferencia' && d.comprobante ? d.comprobante : '', Usuario: u.nombre });
+      return detalleVentaDemo(v);
+    },
+    'ventas.entregar'(d) {
+      const v = db.ventas.find((x) => x.Numero === String(d.numero));
+      if (!v) throw new Error('No existe la nota ' + d.numero + '.');
+      v.Entrega = 'Entregado'; v.FechaEntrega = iso(new Date());
+      return detalleVentaDemo(v);
     },
     'ventas.list'(d) {
       const q = U.norm(d.q || '').split(/\s+/).filter(Boolean);
-      const lista = db.ventas.filter((v) => {
+      const lista = db.ventas.map(pubVenta).filter((v) => {
         const dia = v.Fecha.slice(0, 10);
         if (d.desde && dia < d.desde) return false;
         if (d.hasta && dia > d.hasta) return false;
         if (d.clienteId && v.ClienteId !== d.clienteId) return false;
+        if (d.pendientes && !(v.Saldo > 0 || v.Entrega === 'Pendiente')) return false;
         const h = U.norm([v.Numero, v.Cliente, v.WhatsApp, v.CedulaRuc].join(' '));
         return q.every((t) => h.includes(t));
       }).sort((a, b) => b.Fecha.localeCompare(a.Fecha));
-      return { cantidad: lista.length, total: U.round(lista.reduce((s, v) => s + v.Total, 0), 2), items: clone(lista.slice(0, d.limite || 300)) };
+      return { cantidad: lista.length, total: U.round(lista.reduce((s, v) => s + v.Total, 0), 2),
+        saldo: U.round(lista.reduce((s, v) => s + v.Saldo, 0), 2), items: lista.slice(0, d.limite || 300) };
     },
     'ventas.get'(d) {
       const v = db.ventas.find((x) => x.Numero === String(d.numero));
       if (!v) throw new Error('No existe la nota ' + d.numero + '.');
-      return { venta: clone(v), detalle: clone(db.ventaDetalle.filter((x) => x.Numero === v.Numero)) };
+      return detalleVentaDemo(v);
     },
     'ventas.pdf'() { throw new Error('En modo demo el PDF se ve como vista previa.'); },
     'ventas.resumen'() {
       const hoy = iso(new Date()).slice(0, 10), mes = hoy.slice(0, 7);
-      const r = { hoy: { total: 0, cantidad: 0 }, mes: { total: 0, cantidad: 0 } };
-      db.ventas.forEach((v) => {
+      const r = { hoy: { total: 0, cantidad: 0 }, mes: { total: 0, cantidad: 0 }, porCobrar: 0, notasSaldo: 0, porEntregar: 0 };
+      db.ventas.map(pubVenta).forEach((v) => {
+        if (v.Saldo > 0) { r.porCobrar += v.Saldo; r.notasSaldo++; }
+        if (v.Entrega === 'Pendiente') r.porEntregar++;
         if (v.Fecha.slice(0, 7) === mes) { r.mes.total += v.Total; r.mes.cantidad++; }
         if (v.Fecha.slice(0, 10) === hoy) { r.hoy.total += v.Total; r.hoy.cantidad++; }
       });
-      r.hoy.total = U.round(r.hoy.total, 2); r.mes.total = U.round(r.mes.total, 2);
+      r.hoy.total = U.round(r.hoy.total, 2); r.mes.total = U.round(r.mes.total, 2); r.porCobrar = U.round(r.porCobrar, 2);
       return r;
     },
     /* ---- Fase 2: clientes ---- */
@@ -371,7 +463,7 @@
     'productos.save': ['admin', 'vendedor'], 'productos.delete': ['admin'],
     'stock.mover': ['admin', 'vendedor'], 'movimientos.list': ['admin', 'vendedor'],
     'ventas.crear': ['admin', 'vendedor'], 'ventas.list': ['admin', 'vendedor'], 'ventas.get': ['admin', 'vendedor'],
-    'ventas.pdf': ['admin', 'vendedor'], 'ventas.resumen': ['admin', 'vendedor'],
+    'ventas.pdf': ['admin', 'vendedor'], 'ventas.resumen': ['admin', 'vendedor'], 'ventas.abonar': ['admin', 'vendedor'], 'ventas.entregar': ['admin', 'vendedor'],
     'clientes.list': ['admin', 'vendedor'], 'clientes.save': ['admin', 'vendedor']
   };
 

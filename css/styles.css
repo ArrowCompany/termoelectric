@@ -505,7 +505,7 @@ table.t tr:last-child td { border-bottom: 0; }
 .ninfo { min-width: 0; } .ninfo b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ninfo small { color: var(--muted); font-size: 12.5px; }
 .ntot { font-size: 15.5px; font-variant-numeric: tabular-nums; }
-@media (max-width: 520px) { .nrow .badge { display: none; } .nrow { grid-template-columns: auto minmax(0, 1fr) auto; } }
+@media (max-width: 520px) { .nrow > .badge { display: none; } .nrow { grid-template-columns: auto minmax(0, 1fr) auto; } }
 .cstat { text-align: right; } .cstat b { display: block; font-variant-numeric: tabular-nums; } .cstat small { color: var(--muted); font-size: 12px; }
 .date-chip { display: inline-flex; align-items: center; gap: 6px; }
 .date-chip input { border: 0; background: transparent; font: inherit; color: inherit; padding: 0; width: 118px; }
@@ -526,3 +526,40 @@ table.t tr:last-child td { border-bottom: 0; }
 .kpis.two .kpi { background: linear-gradient(180deg, #fff, #fbfdfc); }
 /* Con una ventana abierta en el celular, los avisos van arriba para no tapar botones ni montos */
 @media (max-width: 899px) { body.noscroll .toasts { bottom: auto; top: calc(10px + env(safe-area-inset-top)); } }
+
+/* ---------- Ventas: descuento, transferencia, abonos, entrega ---------- */
+.desc-row { display: flex; gap: 8px; align-items: stretch; }
+.desc-row input { flex: 1; min-width: 0; }
+.seg.mini { margin: 0; flex: 0 0 auto; padding: 3px; }
+.seg.mini button { padding: 8px 14px; font-size: 15px; }
+.desc-t { color: var(--bad); }
+.bad-t { color: var(--bad); }
+.cobro-total span b { display: inline; font-size: inherit; margin: 0; }
+.cobro-total .desc-t { color: #ff8a80; }
+.vuelto.falta { background: var(--bad-bg); color: var(--bad); }
+.trf { border: 1px solid var(--line, #e3e7e5); border-radius: 12px; padding: 12px 12px 4px; margin-bottom: 8px; background: #fafbfb; }
+.trf select { width: 100%; }
+.trf-foto { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.trf-foto .thumb { width: 52px; height: 52px; flex: 0 0 52px; }
+.trf-foto .thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.trf-foto b { display: block; font-size: 14px; }
+.trf-foto small { display: block; color: var(--muted); font-size: 12px; }
+.nbadges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.nbadges .badge { font-size: 11px; padding: 2px 8px; }
+.srow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 2px; font-size: 14px; }
+.srow > span { color: var(--muted); }
+.srow a { font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+.srow a svg { width: 16px; height: 16px; }
+.pagobox { background: #f6f8f7; border-radius: 12px; padding: 6px 12px; margin: 10px 0 14px; }
+.sub-h { margin: 6px 0 8px; font-size: 15px; }
+.abonos { display: grid; gap: 6px; margin-bottom: 14px; }
+.abono { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 9px 12px; border: 1px solid var(--line, #e3e7e5); border-radius: 10px; }
+.abono b { display: block; } .abono small { color: var(--muted); font-size: 12px; }
+.nacciones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.nacciones .btn { flex: 1 1 160px; }
+.vrow .btn { white-space: nowrap; }
+/* Celular: el botón "Agregar al carrito" baja a su propia fila, a todo lo ancho */
+@media (max-width: 599px) {
+  .vrow { grid-template-columns: 52px minmax(0, 1fr); row-gap: 10px; }
+  .vrow .btn { grid-column: 1 / -1; width: 100%; justify-content: center; padding: 11px 14px; }
+}

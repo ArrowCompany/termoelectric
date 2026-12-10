@@ -22,7 +22,11 @@ Desarrollado por **Arrow Company**.
 | Al guardar | Número correlativo (000001…), descuenta stock (queda en Movimientos como "Venta"), PDF con logo en `Drive/Notas de venta/AÑO/MM-Mes`, botón de WhatsApp con mensaje + link del PDF |
 | Notas de venta | Búsqueda por N°, cliente, WhatsApp o cédula; filtros Hoy / 7 días / Mes / fecha exacta; ver detalle, ver PDF, reenviar por WhatsApp, regenerar PDF |
 | Clientes | Ficha con historial de compras, total gastado, ticket promedio; ranking de los que más compran; campo de descuento preparado (desactivado) |
-| Inicio | Ventas de hoy y del mes |
+| Descuento | En $ o en % sobre el total de la venta; aparece en el PDF y en el mensaje de WhatsApp |
+| Transferencia | Banco, N° de transferencia (no se puede repetir) y foto del comprobante en `Drive/Comprobantes/AÑO/MES` |
+| Abonos | "Abono (deja saldo)": el cliente paga una parte; en *Notas de venta → Pendientes* se registran los siguientes abonos hasta pagar todo (hoja **Abonos**) |
+| Entrega | Entregado o Pendiente; botón "Marcar entregado" en la nota |
+| Inicio | Ventas de hoy y del mes, por cobrar y por entregar. Admin y vendedor entran directo a **Ventas** |
 | Inventario | Botón "Vender este producto" en la ficha del producto |
 
 ### Fase 1

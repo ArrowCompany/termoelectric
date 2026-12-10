@@ -7,7 +7,8 @@
  * modo demo. Si cambias el diseño aquí, copia el archivo allá también.
  *
  * v:     { Numero, Fecha 'yyyy-MM-ddTHH:mm:ss', Cliente, WhatsApp, CedulaRuc,
- *          Total, Recibido, Vuelto, Metodo, Usuario }
+ *          Subtotal, Descuento, Total, Recibido, Vuelto, Metodo, Pagado, Saldo,
+ *          Entrega, Banco, NumTransferencia, Usuario }
  * items: [{ Codigo, Producto, Unidad, Cantidad, Precio, Total }]
  * n:     { nombre, descripcion, whatsapp, instagram, direccion, ciudad, ruc, pie }
  * logo:  dataURL de la imagen ('' = sin logo)
@@ -65,9 +66,26 @@ function notaVentaHtml_(v, items, n, logo) {
   var th = 'padding:6px 8px;font-size:10px;font-weight:bold;color:#222;';
 
   var efectivo = v.Metodo === 'Efectivo';
+  var total = Number(v.Total) || 0, desc = Number(v.Descuento) || 0;
+  var subtotal = v.Subtotal === undefined || v.Subtotal === '' ? total + desc : Number(v.Subtotal) || 0;
+  var saldo = Number(v.Saldo) || 0;
+  var pagado = v.Pagado === undefined || v.Pagado === '' ? total - saldo : Number(v.Pagado) || 0;
+  var conSaldo = saldo > 0.004;
+  var pendienteEntrega = v.Entrega === 'Pendiente';
+  var ROJO = '#c0262d';
   var pago = fila('Forma de pago', '<b>' + e(v.Metodo) + '</b>') +
-    (efectivo ? fila('Recibido', m(v.Recibido)) + fila('Vuelto', m(v.Vuelto)) : '') +
+    (v.Metodo === 'Transferencia' && v.Banco ? fila('Banco', e(v.Banco)) : '') +
+    (v.Metodo === 'Transferencia' && v.NumTransferencia ? fila('N° de transferencia', e(v.NumTransferencia)) : '') +
+    (efectivo && !conSaldo && pagado >= total ? fila('Recibido', m(v.Recibido)) + fila('Vuelto', m(v.Vuelto)) : '') +
+    (conSaldo || pagado < total ? fila('Abonado', '<b>' + m(pagado) + '</b>') +
+      fila('Saldo pendiente', '<b style="color:' + ROJO + '">' + m(saldo) + '</b>') : fila('Estado de pago', '<b>Pagado</b>')) +
+    fila('Entrega', pendienteEntrega ? '<b style="color:' + ROJO + '">Pendiente de entrega</b>' : '<b>Entregado</b>') +
     fila('Atendido por', e(v.Usuario || ''));
+  var filaSub = function (etq, val, color) {
+    return '<tr>' + td('', 'padding:5px 8px', '&nbsp;', ' colspan="2"') +
+      td('', 'padding:5px 8px;text-align:right;font-size:11px;color:' + GRIS, etq) +
+      td('', 'padding:5px 8px;text-align:right;font-size:11.5px;white-space:nowrap' + (color ? ';color:' + color : ''), val) + '</tr>';
+  };
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Nota de venta ' + e(v.Numero) + '</title></head>' +
   '<body style="margin:0;padding:24px 30px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#141821">' +
@@ -99,13 +117,18 @@ function notaVentaHtml_(v, items, n, logo) {
     td('', th + 'width:85px;text-align:right;border-bottom:1px solid #222', 'P. UNIT.') +
     td('', th + 'width:85px;text-align:right;border-bottom:1px solid #222', 'TOTAL') + '</tr>' +
     filas +
+    (desc > 0 ? filaSub('Subtotal', m(subtotal)) + filaSub('Descuento', '− ' + m(desc), ROJO) : '') +
     '<tr>' + td('', 'padding:10px 8px', '&nbsp;', ' colspan="2"') +
       td(NEGRO, 'padding:9px 8px;color:#ffffff;font-weight:bold;font-size:12px;text-align:right', 'TOTAL') +
       td(NEGRO, 'padding:9px 8px;color:' + ORO + ';font-weight:bold;font-size:15px;text-align:right;white-space:nowrap', m(v.Total)) + '</tr>' +
   '</table>' +
 
-  franja('PAGO') +
+  franja('PAGO Y ENTREGA') +
   datos(pago) +
+  (conSaldo ? '<table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-top:12px"><tr>' +
+    td(ROJO, 'padding:9px 12px;color:#ffffff;font-weight:bold;font-size:12px', 'SALDO PENDIENTE') +
+    td(ROJO, 'padding:9px 12px;color:#ffffff;font-weight:bold;font-size:15px;text-align:right;white-space:nowrap', m(saldo)) +
+    '</tr></table>' : '') +
 
   (n.pie ? '<div style="margin-top:22px;font-size:10.5px;color:' + GRIS + '">' + e(n.pie) + '</div>' : '') +
   '<div style="margin-top:18px;text-align:center;font-size:12.5px;font-weight:bold;color:' + AZUL + '">¡Gracias por su compra!</div>' +

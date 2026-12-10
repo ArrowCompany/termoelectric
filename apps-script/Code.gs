@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '2.0.0-fase2';
+const APP_VERSION = '2.1.0-fase2';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -29,6 +29,7 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: 'Solicitud inválida (JSON).' });
   }
+  try { asegurarEsquema_(); } catch (err) { console.warn('Esquema: ' + err); }
   return json_(enrutar_(req));
 }
 
@@ -64,6 +65,8 @@ function rutas_() {
     'ventas.get':       { fn: ventaGet_, roles: ['admin', 'vendedor'] },
     'ventas.pdf':       { fn: ventaPdf_, roles: ['admin', 'vendedor'] },
     'ventas.resumen':   { fn: ventasResumen_, roles: ['admin', 'vendedor'] },
+    'ventas.abonar':    { fn: ventaAbonar_, roles: ['admin', 'vendedor'] },
+    'ventas.entregar':  { fn: ventaEntregar_, roles: ['admin', 'vendedor'] },
 
     // Clientes (fase 2)
     'clientes.list':    { fn: clientesList_, roles: ['admin', 'vendedor'] },

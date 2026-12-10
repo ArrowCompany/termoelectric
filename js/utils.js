@@ -92,6 +92,9 @@
     const nombre = v.Cliente && v.Cliente !== 'Consumidor final' ? ' ' + v.Cliente.split(' ')[0] : '';
     return `Hola${nombre} 👋\nGracias por su compra en *${neg}* ⚡\n\n` +
       `🧾 Nota de venta N° ${v.Numero}\n💵 Total: ${U.money(v.Total)}\n` +
+      (v.Descuento > 0 ? `🏷️ Descuento aplicado: ${U.money(v.Descuento)}\n` : '') +
+      (v.Saldo > 0 ? `✅ Abonado: ${U.money(v.Pagado)}\n⏳ Saldo pendiente: ${U.money(v.Saldo)}\n` : '') +
+      (v.Entrega === 'Pendiente' ? `📦 Su producto queda pendiente de entrega.\n` : '') +
       (v.PdfUrl ? `\nPuede ver y descargar su nota aquí:\n${v.PdfUrl}\n` : '') +
       `\nCualquier consulta, estamos para servirle.`;
   };
