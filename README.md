@@ -1,0 +1,217 @@
+# TERMOELECTRIC · Sistema de gestión
+
+Sistema web para **TERMOELECTRIC** (servicios y repuestos de línea blanca, Guayaquil — WhatsApp 0968461807 · @termoelectric).
+Desarrollado por **Arrow Company**.
+
+- **Frontend:** HTML + CSS + JavaScript puro → GitHub Pages (mobile-first).
+- **Backend:** Google Apps Script (Web App) → API JSON.
+- **Base de datos:** Google Sheets (una hoja por tabla).
+- **Archivos:** Google Drive (`TERMOELECTRIC - Sistema/<Sección>/<AÑO>/<MM-Mes>/`).
+
+---
+
+## Estado: FASE 2 ✅  (Fase 1 ✅)
+
+### Fase 2 — Ventas + nota de venta PDF + WhatsApp + Clientes
+
+| Incluido | Detalle |
+|---|---|
+| Punto de venta | Buscar → **Vender** → cantidad × precio → agregar más productos → **Cobrar** |
+| Cobro | Billetes rápidos $5 · $10 · $20 · $50 · $100 · Exacto, o monto manual; calcula el vuelto. Efectivo / Transferencia |
+| Cliente | Nombre, WhatsApp, cédula/RUC opcional; autocompleta si ya existe; "Consumidor final" con un toque |
+| Al guardar | Número correlativo (000001…), descuenta stock (queda en Movimientos como "Venta"), PDF con logo en `Drive/Notas de venta/AÑO/MM-Mes`, botón de WhatsApp con mensaje + link del PDF |
+| Notas de venta | Búsqueda por N°, cliente, WhatsApp o cédula; filtros Hoy / 7 días / Mes / fecha exacta; ver detalle, ver PDF, reenviar por WhatsApp, regenerar PDF |
+| Clientes | Ficha con historial de compras, total gastado, ticket promedio; ranking de los que más compran; campo de descuento preparado (desactivado) |
+| Inicio | Ventas de hoy y del mes |
+| Inventario | Botón "Vender este producto" en la ficha del producto |
+
+### Fase 1
+
+| Incluido | Detalle |
+|---|---|
+| Estructura del repo | Ver abajo |
+| Hojas de Sheets | Todas las tablas del proyecto (fases 1 a 5) se crean con `setup()` |
+| API Apps Script | Login con usuario + PIN (cifrado), sesiones, roles, LockService en todas las escrituras |
+| Diseño base | Menú lateral oscuro en PC, menú inferior en celular, colores del logo, formato `$8,50` |
+| Inventario | Buscador instantáneo, indicadores, estados, fotos, historial de movimientos, entradas/salidas/ajustes |
+| Alertas | Correo al dueño (MailApp) + campanita, **una sola vez** hasta que el producto se reponga |
+| Ajustes | Datos del negocio, correo de alertas, ubicación del local, usuarios y PIN |
+| Modo demo | Si `API_URL` está vacía, funciona con datos de prueba en el navegador |
+
+---
+
+## Estructura del repositorio
+
+```
+/
+├── index.html              ← sistema principal (login + app)
+├── .nojekyll
+├── assets/
+│   ├── logo.png            ← logo original en alta (para los PDF de las próximas fases)
+│   ├── logo-web.jpg        ← logo liviano para las pantallas (41 KB)
+│   ├── icon-192.jpg        ← ícono de la pestaña / pantalla de inicio del celular
+│   └── logo.svg            ← respaldo si falta el logo
+├── css/
+│   └── styles.css
+├── js/
+│   ├── config.js           ← ⚙ aquí va la URL del Web App
+│   ├── utils.js            ← dinero, fechas, íconos, modales
+│   ├── api.js              ← conexión con Apps Script
+│   ├── mock.js             ← modo demo (datos de prueba)
+│   ├── app.js              ← login, menú, rutas, campanita
+│   └── views/
+│       ├── inicio.js
+│       ├── inventario.js
+│       ├── ventas.js       ← punto de venta + registro de notas (fase 2)
+│       ├── clientes.js     ← clientes y ranking (fase 2)
+│       └── ajustes.js
+│   └── nota-template.js    ← copia de NotaVenta.gs para la vista previa del modo demo
+├── apps-script/            ← código del backend (se copia a Apps Script, NO se ejecuta en GitHub)
+│   ├── appsscript.json
+│   ├── Code.gs             ← doGet/doPost y rutas
+│   ├── Db.gs               ← lectura/escritura de hojas + LockService
+│   ├── Auth.gs             ← login, PIN, usuarios
+│   ├── Drive.gs            ← carpetas por año/mes
+│   ├── Inventario.gs       ← productos, movimientos, alertas
+│   ├── Ajustes.gs
+│   ├── Ventas.gs           ← nota de venta, correlativo, PDF, registro (fase 2)
+│   ├── Clientes.gs         ← clientes, WhatsApp, ranking (fase 2)
+│   ├── NotaVenta.gs        ← diseño del PDF de la nota de venta (fase 2)
+│   └── Setup.gs            ← crea hojas y datos de prueba
+└── empleados/              ← (Fase 4) página para marcar
+```
+
+### Hojas de Google Sheets
+
+| Hoja | Fase | Para qué |
+|---|---|---|
+| Config | 1 | Datos del negocio, correo de alertas, coordenadas del local, correlativos |
+| Usuarios | 1 | Usuario, nombre, rol, hash del PIN |
+| Productos | 1 | Inventario (stock, mínimo, costo, precio, foto, estado de alerta) |
+| Movimientos | 1 | Historial: entradas, salidas, ajustes, ventas, compras, servicios |
+| Alertas | 1 | Avisos de la campanita |
+| Clientes, Ventas, VentaDetalle | 2 | Notas de venta |
+| Proveedores, ProveedorPrecios, Compras, Gastos | 3 | Compras y gastos |
+| Empleados, Marcas, RolesPago | 4 | Asistencia y pagos |
+| ClientesTec, Equipos, Visitas, VisitaRepuestos, TecnicoMovs | 5 | App del técnico |
+
+> No cambies los nombres de las hojas ni de los encabezados (fila 1). Puedes ver y corregir datos directamente en la hoja si hace falta.
+
+---
+
+## Proyecto publicado (cuenta sistematermoelectric)
+
+| Qué | Dónde |
+|---|---|
+| Hoja de cálculo | https://docs.google.com/spreadsheets/d/1HlapoxvzndfvvyEdwAA66df8cO4ktJMnK4uyDq7SBp4/edit |
+| Apps Script | https://script.google.com/d/1L2xnUKSiW194YdvX_543VMK0eojZX07tsWNgNnQn985_Jyw7lpDwQpn5/edit |
+| Web App (API) | https://script.google.com/macros/s/AKfycbwxLa7zte9vS2NIaUPWU3FmhAuqIjS7e3jv1zr_80kXNJ4xH9fFGGlX9HosSKhyh3Jj-g/exec |
+
+El código se sube con **clasp** (`.clasp.json` en la raíz apunta a la carpeta `apps-script/`):
+
+```bash
+clasp push --force                                   # sube los .gs
+clasp redeploy AKfycbwxLa7zte9vS2NIaUPWU3FmhAuqIjS7e3jv1zr_80kXNJ4xH9fFGGlX9HosSKhyh3Jj-g --description "Fase N"   # nueva versión, misma URL
+```
+
+---
+
+## Actualizar a la Fase 2 (si ya publicaste la Fase 1)
+
+**Apps Script** (en el editor de tu hoja: Extensiones → Apps Script):
+
+1. Reemplaza el contenido de estos archivos por la nueva versión: `Code.gs`, `Inventario.gs`, `Ajustes.gs`, `Setup.gs`.
+2. Crea 3 archivos nuevos (**+ → Secuencia de comandos**) y pega su contenido: `Ventas`, `Clientes`, `NotaVenta`.
+3. Guarda (Ctrl + S), elige la función **`setup`** y pulsa **▶ Ejecutar**.
+   - Agrega a Config `NOTA_PIE` y `LOGO_ID`, y carga 5 clientes de ejemplo (solo si la hoja Clientes está vacía). No borra nada.
+   - Si Google pide permisos otra vez, acéptalos (el PDF usa Drive).
+4. **Implementar → Administrar implementaciones → ✏ Editar → Versión: Nueva versión → Implementar.** (La URL no cambia.)
+
+**GitHub:** sube los archivos nuevos y modificados: `index.html`, `css/styles.css`, toda la carpeta `js/` (incluye `views/ventas.js`, `views/clientes.js` y `nota-template.js`).
+
+**Logo en los PDF:** la primera vez que entres como **admin**, el sistema sube solo `assets/logo-web.jpg` a Drive (`TERMOELECTRIC - Sistema/Sistema/`) y lo usa en las notas. Si cambias el logo: **Ajustes → Volver a subir el logo de los PDF**.
+
+**Prueba completa:** vende 5 lb de "gas r410" a $8,50, cobra con $50, pon tu propio WhatsApp como cliente y guarda. Debe:
+- aparecer la nota **000001** en *Ventas → Notas de venta*,
+- bajar el stock y quedar el movimiento "Venta · Nota 000001" en la ficha del producto,
+- crearse el PDF en `Drive/TERMOELECTRIC - Sistema/Notas de venta/2026/12-Diciembre/`,
+- abrirse WhatsApp con el mensaje y el link del PDF al tocar el botón verde.
+
+> **Nota sobre el SRI:** este PDF es la nota de venta interna del negocio (comprobante para el cliente). No reemplaza un comprobante electrónico autorizado por el SRI. Si TERMOELECTRIC necesita facturación electrónica, eso es un módulo aparte.
+
+---
+
+## Cómo publicar (paso a paso)
+
+### Parte A — Backend (Google Sheets + Apps Script)
+
+Usa la cuenta de Google **del negocio** (será la que envíe los correos y guarde los archivos en Drive).
+
+1. Ve a <https://sheets.new> y crea una hoja nueva. Ponle de nombre **TERMOELECTRIC - Base de datos**.
+2. Menú **Extensiones → Apps Script**. Se abre el editor.
+3. Ponle de nombre al proyecto **TERMOELECTRIC API** (arriba a la izquierda).
+4. Activa el archivo de manifiesto: **⚙ Configuración del proyecto** → marca **"Mostrar el archivo de manifiesto appsscript.json en el editor"**.
+5. Vuelve a **Editor** (`< >`):
+   - Abre `appsscript.json` y reemplaza todo su contenido por el de `apps-script/appsscript.json`.
+   - Borra todo el contenido de `Código.gs` y pega el de `apps-script/Code.gs`.
+   - Con el botón **+ → Secuencia de comandos** crea los archivos `Db`, `Auth`, `Drive`, `Inventario`, `Ajustes`, `Setup`, `Ventas`, `Clientes` y `NotaVenta`, y pega en cada uno el contenido del `.gs` con el mismo nombre.
+   - Guarda (Ctrl + S).
+6. Arriba, en el selector de funciones, elige **`setup`** y pulsa **▶ Ejecutar**.
+   - Google pedirá permisos: **Revisar permisos → elige la cuenta → Configuración avanzada → Ir a TERMOELECTRIC API (no seguro) → Permitir**. (Es normal: el script es tuyo.)
+   - Al terminar, la hoja tendrá todas las pestañas, la configuración, 3 usuarios y 23 productos de prueba. En Drive aparecerá la carpeta **TERMOELECTRIC - Sistema**.
+7. (Opcional) Ejecuta **`probarCorreoAlerta`** para confirmar que llega el correo de alerta.
+8. Publica el Web App: **Implementar → Nueva implementación**.
+   - Tipo (⚙): **Aplicación web**.
+   - Descripción: `Fase 1`.
+   - Ejecutar como: **Yo**.
+   - Quién tiene acceso: **Cualquier usuario** (o "Cualquiera").
+   - **Implementar** → copia la **URL de la aplicación web** (termina en `/exec`).
+9. Prueba la URL en el navegador: debe mostrar `{"ok":true,"app":"TERMOELECTRIC API",...}`.
+
+> **Cuando cambies el código de Apps Script** (en las próximas fases): **Implementar → Administrar implementaciones → ✏ Editar → Versión: Nueva versión → Implementar**. Así la URL **no cambia**. No crees una implementación nueva cada vez.
+
+### Parte B — Frontend (GitHub Pages)
+
+1. Abre `js/config.js` y pega la URL del paso A-8:
+   ```js
+   API_URL: 'https://script.google.com/macros/s/XXXXXXXX/exec',
+   ```
+2. El logo ya está en `assets/` (no hay que hacer nada).
+3. En <https://github.com/new> crea un repositorio, por ejemplo **termoelectric** (puede ser público o privado si tienes GitHub Pro).
+4. Sube los archivos (sin la carpeta `apps-script` si no quieres; no hace daño dejarla):
+   - **Opción fácil (web):** en el repositorio → **Add file → Upload files** → arrastra `index.html`, `.nojekyll` y las carpetas `assets`, `css`, `js` → **Commit changes**.
+   - **Opción con Git:**
+     ```bash
+     git init
+     git add .
+     git commit -m "Fase 1: inventario y alertas"
+     git branch -M main
+     git remote add origin https://github.com/USUARIO/termoelectric.git
+     git push -u origin main
+     ```
+5. En el repositorio: **Settings → Pages → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
+6. En 1–2 minutos el sistema estará en `https://USUARIO.github.io/termoelectric/`.
+7. Entra con **admin / 1234** y ve a **Ajustes**:
+   - Cambia los PIN de `admin`, `vendedor` y `tecnico`.
+   - Escribe el correo que recibirá las alertas (si lo dejas vacío, llegan a la cuenta dueña del script).
+   - Pega el link de GitHub Pages en "Link del sistema" (aparece como botón en el correo de alerta).
+8. En el celular: abre el link en Chrome → menú ⋮ → **Agregar a pantalla principal**.
+
+### Probar sin publicar (modo demo)
+
+Con `API_URL: ''` el sistema funciona solo en el navegador con datos de prueba (usuarios `admin`/1234, `vendedor`/1111, `tecnico`/2222).
+Para abrirlo en la PC sin GitHub hace falta un servidor local, por ejemplo: `python -m http.server 8000` dentro de la carpeta y abrir `http://localhost:8000`.
+Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mock.reset()`.
+
+---
+
+## Reglas importantes (para las próximas fases)
+
+- **Todo cambio de stock pasa por `moverStock_()`** (Inventario.gs): queda en Movimientos y revisa la alerta. Ventas, compras y visitas técnicas la usarán.
+- **Alertas:** cuando `Stock ≤ StockMin` y `AlertaEnviada = FALSE` → correo + campanita + `AlertaEnviada = TRUE`. Cuando el stock vuelve a superar el mínimo → `AlertaEnviada = FALSE`.
+- **Margen** = (venta − costo) ÷ costo. Ej.: $6,00 → $8,50 = $2,50 de ganancia = 41,7%.
+- **Ajuste** = conteo físico: se escribe el stock real y el sistema registra la diferencia.
+- **Ventas:** el stock de todos los productos se valida ANTES de descontar; si falta uno, no se descuenta nada. El PDF se crea después de guardar: si falla, la venta queda guardada y se puede regenerar desde la nota.
+- **Clientes:** se identifican por WhatsApp o cédula/RUC, así no se duplican. Los números de Ecuador se convierten solos al formato de WhatsApp (0991234567 → 593991234567).
+- **Roles:** admin ve todo · vendedor: inventario y ventas · técnico: app del técnico · empleado: solo marcar.
+- Sesión de 6 horas; 5 intentos de PIN fallidos bloquean ese usuario 10 minutos.

@@ -1,0 +1,234 @@
+/**
+ * Setup.gs — Crea las hojas, encabezados, configuración, usuarios y datos de prueba.
+ *
+ *  ▶ Ejecuta setup() UNA vez desde el editor (menú Ejecutar).
+ *    Es seguro volver a ejecutarla: solo crea lo que falte
+ *    (hojas o columnas nuevas de fases siguientes) y no borra datos.
+ *
+ *  ▶ cargarDatosDePrueba() agrega productos de ejemplo (solo si Productos está vacía).
+ */
+
+const SCHEMA = {
+  // ---- Fase 1 ----
+  Config:          ['Clave', 'Valor', 'Descripcion'],
+  Usuarios:        ['Usuario', 'Nombre', 'Rol', 'PinHash', 'Activo', 'Creado'],
+  Productos:       ['Codigo', 'Nombre', 'Categoria', 'Marca', 'Unidad', 'Stock', 'StockMin', 'Costo', 'Precio',
+                    'Ubicacion', 'FotoId', 'FotoUrl', 'AlertaEnviada', 'Activo', 'Creado', 'Actualizado'],
+  Movimientos:     ['Id', 'Fecha', 'Codigo', 'Producto', 'Tipo', 'Cantidad', 'StockAntes', 'StockDespues',
+                    'Referencia', 'Usuario', 'Nota'],
+  Alertas:         ['Id', 'Fecha', 'Tipo', 'Codigo', 'Mensaje', 'Leida', 'CorreoEnviado'],
+
+  // ---- Fase 2: Ventas y Clientes ----
+  Clientes:        ['Id', 'Nombre', 'WhatsApp', 'CedulaRuc', 'Direccion', 'Email', 'Descuento', 'Creado'],
+  Ventas:          ['Numero', 'Fecha', 'ClienteId', 'Cliente', 'WhatsApp', 'CedulaRuc', 'Total', 'Recibido',
+                    'Vuelto', 'Metodo', 'PdfId', 'PdfUrl', 'Usuario', 'Estado'],
+  VentaDetalle:    ['Numero', 'Codigo', 'Producto', 'Unidad', 'Cantidad', 'Precio', 'Costo', 'Total'],
+
+  // ---- Fase 3: Compras y Gastos ----
+  Proveedores:     ['Id', 'Nombre', 'Contacto', 'WhatsApp', 'Notas', 'Activo'],
+  ProveedorPrecios:['ProveedorId', 'Codigo', 'Precio', 'Actualizado'],
+  Compras:         ['Id', 'Fecha', 'ProveedorId', 'Proveedor', 'Codigo', 'Producto', 'Cantidad', 'CostoUnit',
+                    'Total', 'PrecioVenta', 'FacturaId', 'FacturaUrl', 'Usuario'],
+  Gastos:          ['Id', 'Fecha', 'Categoria', 'Monto', 'Descripcion', 'FotoId', 'FotoUrl', 'Recurrente',
+                    'Origen', 'Referencia', 'Usuario'],
+
+  // ---- Fase 4: Empleados y marcas ----
+  Empleados:       ['Id', 'Nombre', 'Cargo', 'WhatsApp', 'HoraEntrada', 'HoraSalida', 'SueldoSemanal',
+                    'ValorHoraExtra', 'PinHash', 'Activo'],
+  Marcas:          ['Id', 'Fecha', 'EmpleadoId', 'Empleado', 'Tipo', 'Lat', 'Lng', 'PrecisionM', 'DistanciaM',
+                    'FotoId', 'FotoUrl', 'Nota', 'Estado', 'RevisadoPor'],
+  RolesPago:       ['Id', 'EmpleadoId', 'Empleado', 'SemanaInicio', 'SemanaFin', 'Sueldo', 'HorasExtra',
+                    'ValorHora', 'Total', 'PdfId', 'PdfUrl', 'Fecha'],
+
+  // ---- Fase 5: Técnico ----
+  ClientesTec:     ['Id', 'Nombre', 'WhatsApp', 'Direccion', 'Referencia', 'Lat', 'Lng', 'Notas', 'Creado'],
+  Equipos:         ['Id', 'ClienteId', 'Tipo', 'BTU', 'Marca', 'Ubicacion', 'Notas'],
+  Visitas:         ['Id', 'Fecha', 'Tecnico', 'ClienteId', 'Cliente', 'EquipoId', 'TipoServicio', 'Observaciones',
+                    'Monto', 'Metodo', 'FotosIds', 'FirmaId', 'PdfId', 'PdfUrl', 'ProximaVisita', 'Estado'],
+  VisitaRepuestos: ['VisitaId', 'Codigo', 'Producto', 'Cantidad', 'Precio'],
+  TecnicoMovs:     ['Id', 'Fecha', 'Tecnico', 'Tipo', 'Categoria', 'Descripcion', 'Monto', 'FotoId', 'FotoUrl',
+                    'Origen', 'Referencia']
+};
+
+// Columnas que deben guardarse como TEXTO (para no perder ceros a la izquierda).
+const COLUMNAS_TEXTO = {
+  Productos: ['Codigo'], Movimientos: ['Codigo'], Alertas: ['Codigo'], VentaDetalle: ['Numero', 'Codigo'],
+  Ventas: ['Numero', 'WhatsApp', 'CedulaRuc'], Clientes: ['WhatsApp', 'CedulaRuc'], Proveedores: ['WhatsApp'],
+  ProveedorPrecios: ['Codigo'], Compras: ['Codigo'], Empleados: ['WhatsApp', 'HoraEntrada', 'HoraSalida'],
+  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Usuarios: ['Usuario']
+};
+
+const CONFIG_INICIAL = [
+  ['NEGOCIO_NOMBRE', 'TERMOELECTRIC', 'Nombre del negocio'],
+  ['NEGOCIO_DESCRIPCION', 'Servicios y repuestos de línea blanca', 'Texto bajo el nombre en PDFs'],
+  ['NEGOCIO_WHATSAPP', '0968461807', 'WhatsApp del negocio'],
+  ['NEGOCIO_INSTAGRAM', '@termoelectric', 'Instagram'],
+  ['NEGOCIO_DIRECCION', '', 'Dirección del local'],
+  ['NEGOCIO_CIUDAD', 'Guayaquil, Ecuador', 'Ciudad'],
+  ['NEGOCIO_RUC', '', 'RUC (opcional, sale en la nota de venta)'],
+  ['EMAIL_DUENO', '', 'Correo que recibe las alertas. Vacío = la cuenta dueña del script'],
+  ['URL_SISTEMA', '', 'Link de GitHub Pages (para el botón del correo)'],
+  ['STOCK_MIN_DEFECTO', 3, 'Stock mínimo por defecto'],
+  ['LOCAL_LAT', -2.170998, 'Latitud del local (fase 4)'],
+  ['LOCAL_LNG', -79.922359, 'Longitud del local (fase 4)'],
+  ['RADIO_MARCA_M', 100, 'Distancia máxima permitida para marcar (m)'],
+  ['CORRELATIVO_VENTA', 0, 'Último número de nota de venta (no editar a mano)'],
+  ['NOTA_PIE', 'Gracias por su preferencia. Revise su producto antes de salir del local.', 'Texto al pie de la nota de venta'],
+  ['LOGO_ID', '', 'Logo de los PDF en Drive (se carga solo al entrar como admin)']
+];
+
+const USUARIOS_INICIALES = [
+  ['admin', 'Administrador', 'admin', '1234'],
+  ['vendedor', 'Vendedor', 'vendedor', '1111'],
+  ['tecnico', 'Técnico', 'tecnico', '2222']
+];
+
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Abre Apps Script desde la hoja de cálculo (Extensiones → Apps Script).');
+  ss.setSpreadsheetTimeZone(TZ);
+  PropertiesService.getScriptProperties().setProperty('SS_ID', ss.getId());
+  sal_();
+
+  Object.keys(SCHEMA).forEach(function (nombre) {
+    let sh = ss.getSheetByName(nombre);
+    const cols = SCHEMA[nombre];
+    if (!sh) {
+      sh = ss.insertSheet(nombre);
+      sh.getRange(1, 1, 1, cols.length).setValues([cols]);
+    } else {
+      // Agrega columnas que falten (actualizaciones de fases siguientes)
+      const lastCol = Math.max(sh.getLastColumn(), 1);
+      const actuales = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+      const faltan = cols.filter(function (c) { return actuales.indexOf(c) === -1; });
+      if (faltan.length) {
+        const inicio = actuales.join('') === '' ? 1 : lastCol + 1;
+        sh.getRange(1, inicio, 1, faltan.length).setValues([faltan]);
+      }
+    }
+    const total = sh.getLastColumn();
+    sh.getRange(1, 1, 1, total).setFontWeight('bold').setBackground('#0b0d12').setFontColor('#f5b301');
+    sh.setFrozenRows(1);
+    (COLUMNAS_TEXTO[nombre] || []).forEach(function (c) {
+      const idx = sh.getRange(1, 1, 1, total).getValues()[0].indexOf(c);
+      if (idx >= 0) sh.getRange(2, idx + 1, sh.getMaxRows() - 1, 1).setNumberFormat('@');
+    });
+  });
+
+  // Quita la "Hoja 1" vacía si existe
+  ['Hoja 1', 'Sheet1', 'Hoja1'].forEach(function (n) {
+    const sh = ss.getSheetByName(n);
+    if (sh && ss.getSheets().length > 1 && sh.getLastRow() === 0) ss.deleteSheet(sh);
+  });
+
+  // Config
+  const cfgSh = ss.getSheetByName('Config');
+  const claves = cfgSh.getLastRow() > 1
+    ? cfgSh.getRange(2, 1, cfgSh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); })
+    : [];
+  CONFIG_INICIAL.forEach(function (r) { if (claves.indexOf(r[0]) === -1) cfgSh.appendRow(r); });
+
+  // Usuarios iniciales (solo si la hoja está vacía)
+  const usSh = ss.getSheetByName('Usuarios');
+  if (usSh.getLastRow() < 2) {
+    USUARIOS_INICIALES.forEach(function (u) {
+      agregarFila_('Usuarios', { Usuario: u[0], Nombre: u[1], Rol: u[2], PinHash: hashPin_(u[3]), Activo: true, Creado: new Date() });
+    });
+  }
+
+  carpetaRaiz_();
+  MailApp.getRemainingDailyQuota(); // fuerza el permiso de correo
+
+  if (ss.getSheetByName('Productos').getLastRow() < 2) cargarDatosDePrueba();
+  if (ss.getSheetByName('Clientes').getLastRow() < 2) cargarClientesDePrueba();
+
+  Logger.log('✅ Setup listo. Usuarios: admin/1234, vendedor/1111, tecnico/2222 (cámbialos en Ajustes).');
+  Logger.log('📁 Carpeta de Drive: ' + carpetaRaiz_().getUrl());
+}
+
+/**
+ * RECUPERAR ACCESO: si el dueño olvidó su PIN, ejecuta esta función desde el editor.
+ * Deja al usuario "admin" activo, con rol admin y PIN 1234, y quita el bloqueo por intentos.
+ * Luego entra y cambia el PIN en Ajustes.
+ */
+function resetearPinAdmin() {
+  conLock_(function () {
+    const u = leerTabla_('Usuarios').filter(function (r) { return String(r.Usuario).trim().toLowerCase() === 'admin'; })[0];
+    const datos = { Usuario: 'admin', Nombre: 'Administrador', Rol: 'admin', PinHash: hashPin_('1234'), Activo: true };
+    if (u) actualizarFila_('Usuarios', u._row, datos);
+    else agregarFila_('Usuarios', Object.assign(datos, { Creado: new Date() }));
+  });
+  CacheService.getScriptCache().remove('fail_admin');
+  Logger.log('✅ Usuario admin restablecido con PIN 1234. Cámbialo en Ajustes.');
+}
+
+function cargarDatosDePrueba() {
+  if (hoja_('Productos').getLastRow() >= 2) { Logger.log('Productos ya tiene datos. No se cargó nada.'); return; }
+  const ahora = new Date();
+  const P = productosDePrueba_();
+  P.forEach(function (p) {
+    agregarFila_('Productos', {
+      Codigo: p[0], Nombre: p[1], Categoria: p[2], Marca: p[3], Unidad: p[4], Stock: p[5], StockMin: p[6],
+      Costo: p[7], Precio: p[8], Ubicacion: p[9], AlertaEnviada: p[5] <= p[6], Activo: true,
+      Creado: ahora, Actualizado: ahora
+    });
+    agregarFila_('Movimientos', {
+      Id: id_('M'), Fecha: ahora, Codigo: p[0], Producto: p[1], Tipo: 'Entrada', Cantidad: p[5],
+      StockAntes: 0, StockDespues: p[5], Referencia: '', Usuario: 'Sistema', Nota: 'Stock inicial (datos de prueba)'
+    });
+    if (p[5] <= p[6]) {
+      agregarFila_('Alertas', {
+        Id: id_('A'), Fecha: ahora, Tipo: p[5] <= 0 ? 'Agotado' : 'Stock bajo', Codigo: p[0],
+        Mensaje: p[5] <= 0 ? p[1] + ' está AGOTADO.' : p[1] + ' llegó a su stock mínimo: quedan ' + cantidad_(p[5]) + ' ' + abrevUnidad_(p[4]) + ' (mínimo ' + p[6] + ').',
+        Leida: false, CorreoEnviado: false
+      });
+    }
+  });
+  Logger.log('Se cargaron ' + P.length + ' productos de prueba.');
+}
+
+/** Clientes de ejemplo (fase 2). Bórralos de la hoja cuando empieces a trabajar en serio. */
+function cargarClientesDePrueba() {
+  if (hoja_('Clientes').getLastRow() >= 2) { Logger.log('Clientes ya tiene datos.'); return; }
+  [
+    ['Carlos Mendoza', '0991234567', '0912345678'],
+    ['Refrigeración del Pacífico', '0987654321', '0992345678001'],
+    ['Ana Torres', '0961122334', ''],
+    ['Luis Vera', '0975566778', '0923456789'],
+    ['Hotel Malecón', '0943322110', '0990011223001']
+  ].forEach(function (c) {
+    agregarFila_('Clientes', { Id: id_('C'), Nombre: c[0], WhatsApp: c[1], CedulaRuc: c[2], Direccion: '', Email: '',
+      Descuento: 0, Creado: new Date() });
+    Utilities.sleep(5);
+  });
+  Logger.log('Se cargaron 5 clientes de prueba.');
+}
+
+/** [Codigo, Nombre, Categoria, Marca, Unidad, Stock, StockMin, Costo, Precio, Ubicacion] */
+function productosDePrueba_() {
+  return [
+    ['GAS-0001', 'Gas refrigerante R410A', 'Gases', 'Genetron', 'libra', 24, 5, 6.00, 8.50, 'A1'],
+    ['GAS-0002', 'Gas refrigerante R22', 'Gases', 'Freon', 'libra', 4, 5, 7.00, 10.00, 'A1'],
+    ['GAS-0003', 'Gas refrigerante R134a', 'Gases', 'Genetron', 'libra', 12, 5, 5.50, 8.00, 'A1'],
+    ['GAS-0004', 'Gas refrigerante R600a', 'Gases', 'Dorgas', 'libra', 0, 3, 9.00, 13.00, 'A2'],
+    ['AIR-0001', 'Capacitor 35+5 µF 440V', 'Aires', 'Genteq', 'unidad', 15, 4, 6.50, 12.00, 'B1'],
+    ['AIR-0002', 'Capacitor 45+5 µF 440V', 'Aires', 'Genteq', 'unidad', 3, 4, 7.20, 13.50, 'B1'],
+    ['AIR-0003', 'Tarjeta universal para split', 'Aires', 'QD-U03C', 'unidad', 6, 2, 18.00, 35.00, 'B2'],
+    ['AIR-0004', 'Control remoto universal de aire', 'Aires', 'K-1028E', 'unidad', 20, 5, 3.50, 8.00, 'B2'],
+    ['AIR-0005', 'Motor ventilador condensador 1/6 HP', 'Aires', 'Fasco', 'unidad', 2, 2, 38.00, 60.00, 'B3'],
+    ['AIR-0006', 'Tubo de cobre 1/4"', 'Aires', 'Mueller', 'metro', 45, 10, 2.10, 3.50, 'C1'],
+    ['AIR-0007', 'Tubo de cobre 3/8"', 'Aires', 'Mueller', 'metro', 30, 10, 3.20, 5.00, 'C1'],
+    ['AIR-0008', 'Cinta vinil para tubería', 'Aires', '', 'unidad', 40, 10, 0.80, 2.00, 'C2'],
+    ['REF-0001', 'Termostato de refrigeradora', 'Refrigeradoras', 'Robertshaw', 'unidad', 8, 3, 9.00, 18.00, 'D1'],
+    ['REF-0002', 'Filtro secador 15 g', 'Refrigeradoras', 'Danfoss', 'unidad', 25, 5, 1.80, 4.00, 'D1'],
+    ['REF-0003', 'Relay + protector de compresor', 'Refrigeradoras', 'Embraco', 'unidad', 0, 3, 4.50, 9.00, 'D2'],
+    ['REF-0004', 'Compresor 1/4 HP R134a', 'Refrigeradoras', 'Embraco EMIS70', 'unidad', 3, 2, 95.00, 140.00, 'D3'],
+    ['LAV-0001', 'Bomba de desagüe para lavadora', 'Lavadoras', 'Askoll', 'unidad', 7, 3, 14.00, 25.00, 'E1'],
+    ['LAV-0002', 'Timer de lavadora 7 cables', 'Lavadoras', 'Mabe', 'unidad', 4, 3, 16.00, 30.00, 'E1'],
+    ['LAV-0003', 'Banda de transmisión 4L', 'Lavadoras', 'Gates', 'unidad', 9, 3, 3.50, 7.00, 'E2'],
+    ['COC-0001', 'Quemador de cocina 4"', 'Cocinas', 'Indurama', 'unidad', 12, 4, 3.00, 6.50, 'F1'],
+    ['COC-0002', 'Resistencia de horno 1500 W', 'Cocinas', 'Mabe', 'unidad', 3, 3, 11.00, 22.00, 'F1'],
+    ['MIC-0001', 'Magnetrón de microondas', 'Microondas', 'LG 2M214', 'unidad', 2, 2, 28.00, 50.00, 'F2'],
+    ['MIC-0002', 'Fusible cerámico 20 A', 'Microondas', '', 'unidad', 30, 10, 0.40, 1.50, 'F2']
+  ];
+}

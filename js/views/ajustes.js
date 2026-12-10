@@ -1,0 +1,113 @@
+/**
+ * Ajustes (solo admin) — datos del negocio, alertas, ubicación del local
+ * y usuarios con su PIN.
+ */
+(function () {
+  const ROLES = [['admin', 'Dueño / Admin'], ['vendedor', 'Vendedor'], ['tecnico', 'Técnico'], ['empleado', 'Empleado']];
+
+  async function render(el) {
+    el.innerHTML = `
+      <div class="page-head"><div style="flex:1"><h1>Ajustes</h1><p>Datos del negocio, alertas y usuarios</p></div></div>
+      <div class="two-col">
+        <div class="card"><h3 class="card-title">${U.icon('settings')} Negocio y alertas</h3><div id="aj-cfg"><div class="skel" style="height:300px"></div></div></div>
+        <div class="card"><h3 class="card-title">${U.icon('users')} Usuarios<span class="sp"></span>
+          <button class="btn btn-sm btn-gold" id="aj-new">${U.icon('plus')} Nuevo</button></h3><div id="aj-users"><div class="skel" style="height:160px"></div></div></div>
+      </div>`;
+    U.$('#aj-new', el).onclick = () => abrirUsuario(null, el);
+    const [cfg, users] = await Promise.all([API.call('config.get'), API.call('usuarios.list')]);
+    pintarConfig(el, cfg);
+    pintarUsuarios(el, users);
+  }
+
+  function pintarConfig(el, c) {
+    const f = (k, label, extra = '') => `<label class="field"><span>${label}</span><input name="${k}" value="${U.esc(c[k])}" ${extra}></label>`;
+    U.$('#aj-cfg', el).innerHTML = `<form id="aj-form" autocomplete="off">
+      ${f('NEGOCIO_NOMBRE', 'Nombre del negocio')}
+      ${f('NEGOCIO_DESCRIPCION', 'Descripción')}
+      <div class="grid2">${f('NEGOCIO_WHATSAPP', 'WhatsApp', 'inputmode="tel"')}${f('NEGOCIO_INSTAGRAM', 'Instagram')}</div>
+      <div class="grid2">${f('NEGOCIO_RUC', 'RUC <em>(opcional)</em>', 'inputmode="numeric"')}${f('NEGOCIO_CIUDAD', 'Ciudad')}</div>
+      ${f('NEGOCIO_DIRECCION', 'Dirección del local')}
+      ${f('NOTA_PIE', 'Texto al pie de la nota de venta')}
+      ${API.demo ? '' : `<button type="button" class="btn btn-ghost btn-sm" id="aj-logo" style="margin-bottom:14px">${U.icon('camera')} ${c.LOGO_ID ? 'Volver a subir el logo de los PDF' : 'Subir logo para los PDF'}</button>`}
+      <hr style="border:0;border-top:1px solid var(--line);margin:6px 0 14px">
+      ${f('EMAIL_DUENO', 'Correo para alertas de stock <em>(vacío = cuenta dueña del sistema)</em>', 'type="email" inputmode="email"')}
+      ${f('URL_SISTEMA', 'Link del sistema (GitHub Pages)', 'inputmode="url" placeholder="https://usuario.github.io/termoelectric/"')}
+      ${f('STOCK_MIN_DEFECTO', 'Stock mínimo por defecto', 'inputmode="decimal"')}
+      <hr style="border:0;border-top:1px solid var(--line);margin:6px 0 14px">
+      <div class="field"><span>Ubicación del local <em>(para las marcas de empleados, fase 4)</em></span></div>
+      <div class="grid3">${f('LOCAL_LAT', 'Latitud', 'inputmode="decimal"')}${f('LOCAL_LNG', 'Longitud', 'inputmode="decimal"')}${f('RADIO_MARCA_M', 'Radio (m)', 'inputmode="numeric"')}</div>
+      <button type="button" class="btn btn-ghost btn-sm" id="aj-gps" style="margin-bottom:14px">${U.icon('pin')} Usar mi ubicación actual</button>
+      <button type="submit" class="btn btn-primary btn-block">Guardar ajustes</button>
+    </form>`;
+    const form = U.$('#aj-form', el);
+    const bl = U.$('#aj-logo', el);
+    if (bl) bl.onclick = async () => { const r = U.busy(bl, 'Subiendo…'); await App.subirLogoSiFalta(true); r(); };
+    U.$('#aj-gps', el).onclick = () => {
+      if (!navigator.geolocation) return U.toast('Este dispositivo no tiene GPS.', 'err');
+      U.toast('Obteniendo ubicación…', 'info');
+      navigator.geolocation.getCurrentPosition((pos) => {
+        form.elements.LOCAL_LAT.value = pos.coords.latitude.toFixed(6);
+        form.elements.LOCAL_LNG.value = pos.coords.longitude.toFixed(6);
+        U.toast(`Ubicación tomada (precisión ±${Math.round(pos.coords.accuracy)} m). Recuerda guardar.`);
+      }, () => U.toast('No se pudo obtener la ubicación. Revisa los permisos.', 'err'), { enableHighAccuracy: true, timeout: 15000 });
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const data = {};
+      Array.from(form.elements).forEach((i) => { if (i.name) data[i.name] = i.value.trim(); });
+      const restore = U.busy(form.querySelector('[type=submit]'));
+      try { await API.call('config.save', data); U.toast('Ajustes guardados.'); }
+      catch (ex) { U.toast(ex.message, 'err'); }
+      finally { restore(); }
+    };
+  }
+
+  function pintarUsuarios(el, users) {
+    const rol = Object.fromEntries(ROLES);
+    U.$('#aj-users', el).innerHTML = users.map((u) => `
+      <button class="lrow" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-u="${U.esc(u.Usuario)}">
+        <span class="avatar" style="${u.Activo ? '' : 'background:#c5ccd8'}">${U.esc(U.iniciales(u.Nombre))}</span>
+        <span class="grow"><b>${U.esc(u.Nombre)}</b><small>${U.esc(u.Usuario)} · ${U.esc(rol[u.Rol] || u.Rol)}</small></span>
+        ${u.Activo ? '' : '<span class="badge agotado">Inactivo</span>'}${U.icon('edit')}
+      </button>`).join('') +
+      `<p class="muted" style="font-size:12.5px;margin:12px 0 0">Los PIN se guardan cifrados. Si alguien olvida su PIN, edítalo y asigna uno nuevo.</p>`;
+    U.$$('[data-u]', el).forEach((b) => b.onclick = () => abrirUsuario(users.find((u) => u.Usuario === b.dataset.u), el));
+  }
+
+  function abrirUsuario(u, root) {
+    const nuevo = !u;
+    const d = u || { Usuario: '', Nombre: '', Rol: 'vendedor', Activo: true };
+    U.modal({
+      title: nuevo ? 'Nuevo usuario' : 'Editar usuario',
+      body: `<form id="uf" autocomplete="off">
+        <label class="field"><span>Nombre</span><input name="Nombre" value="${U.esc(d.Nombre)}" autofocus></label>
+        <div class="grid2">
+          <label class="field"><span>Usuario</span><input name="Usuario" value="${U.esc(d.Usuario)}" autocapitalize="none" ${nuevo ? '' : 'disabled'}></label>
+          <label class="field"><span>Rol</span><select name="Rol">${ROLES.map(([v, l]) => `<option value="${v}" ${v === d.Rol ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        </div>
+        <label class="field"><span>${nuevo ? 'PIN (4 a 6 números)' : 'Nuevo PIN <em>(vacío = no cambiar)</em>'}</span>
+          <input name="Pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+        <label style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><input type="checkbox" name="Activo" ${d.Activo ? 'checked' : ''} style="width:20px;height:20px"> Usuario activo</label>
+        <p class="form-error" id="uf-err" style="color:var(--bad)"></p></form>`,
+      footer: `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" id="uf-ok">Guardar</button>`,
+      onMount(el, m) {
+        const f = U.$('#uf', el);
+        U.$('#uf-ok', el).onclick = async () => {
+          const data = {
+            nuevo, Usuario: nuevo ? f.elements.Usuario.value.trim().toLowerCase() : d.Usuario,
+            Nombre: f.elements.Nombre.value.trim(), Rol: f.elements.Rol.value,
+            Pin: f.elements.Pin.value.trim(), Activo: f.elements.Activo.checked
+          };
+          const restore = U.busy(U.$('#uf-ok', el));
+          try {
+            await API.call('usuarios.save', data);
+            m.close(); U.toast('Usuario guardado.');
+            pintarUsuarios(root, await API.call('usuarios.list'));
+          } catch (ex) { U.$('#uf-err', el).textContent = ex.message; restore(); }
+        };
+      }
+    });
+  }
+
+  App.register('ajustes', { render });
+})();
