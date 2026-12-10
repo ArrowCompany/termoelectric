@@ -158,8 +158,16 @@ function resetearPinAdmin() {
     if (u) actualizarFila_('Usuarios', u._row, datos);
     else agregarFila_('Usuarios', Object.assign(datos, { Creado: new Date() }));
   });
-  CacheService.getScriptCache().remove('fail_admin');
+  desbloquearUsuarios();
   Logger.log('✅ Usuario admin restablecido con PIN 1234. Cámbialo en Ajustes.');
+}
+
+/** Quita el bloqueo de "Demasiados intentos" a TODOS los usuarios (sin esperar los 10 minutos). */
+function desbloquearUsuarios() {
+  const nombres = leerTabla_('Usuarios').map(function (r) { return 'fail_' + String(r.Usuario).trim().toLowerCase(); });
+  nombres.push('fail_admin', 'fail_administrador', 'fail_vendedor', 'fail_tecnico');
+  CacheService.getScriptCache().removeAll(nombres);
+  Logger.log('✅ Usuarios desbloqueados: ' + nombres.map(function (n) { return n.slice(5); }).join(', '));
 }
 
 function cargarDatosDePrueba() {
