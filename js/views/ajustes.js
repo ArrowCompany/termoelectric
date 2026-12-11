@@ -13,13 +13,56 @@
         <div class="card"><h3 class="card-title">${U.icon('users')} Usuarios<span class="sp"></span>
           <button class="btn btn-sm btn-gold" id="aj-new">${U.icon('plus')} Nuevo</button></h3><div id="aj-users"><div class="skel" style="height:160px"></div></div>
           <h3 class="card-title" style="margin-top:22px">${U.icon('camera')} Inventario desde foto (Gemini)</h3><div id="aj-ia"><div class="skel" style="height:90px"></div></div></div>
+      </div>
+      <div class="two-col pap">
+        <div class="card"><h3 class="card-title">${U.icon('box')} Inventario borrado</h3><div id="aj-pap-p"><div class="skel" style="height:80px"></div></div></div>
+        <div class="card"><h3 class="card-title">${U.icon('users')} Clientes borrados</h3><div id="aj-pap-c"><div class="skel" style="height:80px"></div></div></div>
       </div>`;
+    cargarPapelera(el);
     U.$('#aj-new', el).onclick = () => abrirUsuario(null, el);
     const [cfg, users] = await Promise.all([API.call('config.get'), API.call('usuarios.list')]);
     pintarConfig(el, cfg);
     pintarUsuarios(el, users);
     if (!API.demo) API.call('ia.estado').then((r) => pintarIA(el, r)).catch((e) => { U.$('#aj-ia', el).textContent = e.message; });
     else U.$('#aj-ia', el).innerHTML = '<p class="muted">No disponible en modo demo.</p>';
+  }
+
+  /* ---------------- Papelera ---------------- */
+
+  async function cargarPapelera(el) {
+    try { pintarPapelera(el, await API.call('papelera.list')); }
+    catch (ex) { ['#aj-pap-p', '#aj-pap-c'].forEach((s) => { const b = U.$(s, el); if (b) b.innerHTML = `<p class="muted">${U.esc(ex.message)}</p>`; }); }
+  }
+
+  function pintarPapelera(el, r) {
+    const cuando = (x) => [x.Borrado ? U.fecha(x.Borrado) : '', x.BorradoPor].filter(Boolean).join(' · ');
+    const bloque = (sel, tipo, lista, fila, vacio) => {
+      const box = U.$(sel, el);
+      if (!box) return;
+      if (!lista.length) { box.innerHTML = `<p class="muted pap-vacio">${vacio}</p>`; return; }
+      box.innerHTML = `
+        <p class="muted" style="margin:0 0 8px">${lista.length} ${lista.length === 1 ? 'borrado' : 'borrados'}. Restaurar lo devuelve a su lista tal como estaba.</p>
+        <div class="pap-list">${lista.map((x) => `<div class="pap-row">${fila(x)}
+          <button class="btn btn-sm btn-ghost" data-r="${U.esc(tipo === 'producto' ? x.Codigo : x.Id)}">${U.icon('refresh')} Restaurar</button></div>`).join('')}</div>
+        ${lista.length > 1 ? `<button class="btn btn-sm btn-ghost btn-block" data-todos style="margin-top:8px">Restaurar todos (${lista.length})</button>` : ''}`;
+      const restaurar = async (ids, btn) => {
+        const stop = U.busy(btn, 'Restaurando…');
+        try {
+          await API.call('papelera.restaurar', { tipo, ids });
+          U.toast(ids.length === 1 ? 'Restaurado.' : `${ids.length} restaurados.`);
+          cargarPapelera(el);
+        } catch (ex) { stop(); U.toast(ex.message, 'err'); }
+      };
+      U.$$('[data-r]', box).forEach((b) => b.onclick = () => restaurar([b.dataset.r], b));
+      const bt = U.$('[data-todos]', box);
+      if (bt) bt.onclick = () => restaurar(lista.map((x) => tipo === 'producto' ? x.Codigo : x.Id), bt);
+    };
+    bloque('#aj-pap-p', 'producto', r.productos,
+      (p) => `<div class="pap-info"><b>${U.esc(p.Nombre)}</b><small>${U.esc(p.Codigo)} · ${U.esc(p.Categoria)} · stock ${U.qtyU(p.Stock, p.Unidad)}${cuando(p) ? ' · borrado ' + U.esc(cuando(p)) : ''}</small></div>`,
+      'No hay productos borrados.');
+    bloque('#aj-pap-c', 'cliente', r.clientes,
+      (c) => `<div class="pap-info"><b>${U.esc(c.Nombre)}</b><small>${U.esc(c.WhatsApp || 'sin WhatsApp')}${cuando(c) ? ' · borrado ' + U.esc(cuando(c)) : ''}</small></div>`,
+      'No hay clientes borrados.');
   }
 
   function pintarIA(el, r) {

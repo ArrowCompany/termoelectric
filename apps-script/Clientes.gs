@@ -60,6 +60,7 @@ function clienteDesdeVenta_(c) {
 
     if (ex) {
       const cambios = { Nombre: nombre };
+      if (!bool_(ex.Activo, true)) { cambios.Activo = true; cambios.Borrado = ''; cambios.BorradoPor = ''; } // volvió a comprar: sale de la papelera
       if (wa) cambios.WhatsApp = wa;
       if (ced) cambios.CedulaRuc = ced;
       actualizarFila_('Clientes', ex._row, cambios);
@@ -82,7 +83,7 @@ function clientesList_() {
     t.Total += num_(v.Total);
     if (String(v.Fecha) > t.Ultima) t.Ultima = String(v.Fecha);
   });
-  return leerTabla_('Clientes').map(function (c) {
+  return leerTabla_('Clientes').filter(function (c) { return bool_(c.Activo, true); }).map(function (c) {
     const o = clientePublico_(c);
     const t = tot[o.Id] || { Compras: 0, Total: 0, Ultima: '' };
     o.Compras = t.Compras; o.Total = redondear_(t.Total, 2); o.Ultima = t.Ultima;
@@ -108,14 +109,16 @@ function clienteSave_(d) {
       return (!ex || x._row !== ex._row) &&
         ((wa && waNorm_(x.WhatsApp) === waNorm_(wa)) || (ced && soloDigitos_(x.CedulaRuc) === ced));
     })[0];
-    if (dup) throw new Error('Ya existe un cliente con ese WhatsApp o cédula: ' + dup.Nombre + '.');
+    if (dup) throw new Error(bool_(dup.Activo, true)
+      ? 'Ya existe un cliente con ese WhatsApp o cédula: ' + dup.Nombre + '.'
+      : dup.Nombre + ' tiene ese WhatsApp o cédula y está en Ajustes → Clientes borrados. Restáuralo desde ahí.');
 
     const datos = { Nombre: nombre, WhatsApp: wa, CedulaRuc: ced, Direccion: String(d.Direccion || '').trim(), Email: email };
     if (ex) {
       actualizarFila_('Clientes', ex._row, datos);
       return clientePublico_(Object.assign({}, ex, datos));
     }
-    const nuevo = Object.assign({ Id: id_('C'), Descuento: 0, Creado: new Date() }, datos);
+    const nuevo = Object.assign({ Id: id_('C'), Descuento: 0, Creado: new Date(), Activo: true }, datos);
     agregarFila_('Clientes', nuevo);
     nuevo.Creado = fechaIso_(nuevo.Creado);
     return clientePublico_(nuevo);

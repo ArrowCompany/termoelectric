@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '6.0.0-fase3';
+const APP_VERSION = '6.1.0-papelera';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -60,6 +60,10 @@ function rutas_() {
     'inv.foto.leer':    { fn: invFotoLeer_, roles: ['admin', 'vendedor'] },
     'inv.importar':     { fn: invImportar_, roles: ['admin', 'vendedor'] },
     'productos.delete': { fn: productoDelete_, roles: ['admin'] },
+    'productos.borrar': { fn: productosBorrar_, roles: ['admin'] },
+    'clientes.borrar':  { fn: clientesBorrar_, roles: ['admin'] },
+    'papelera.list':    { fn: papeleraList_, roles: ['admin'] },
+    'papelera.restaurar': { fn: papeleraRestaurar_, roles: ['admin'] },
     'stock.mover':      { fn: stockMover_, roles: ['admin', 'vendedor'] },
     'movimientos.list': { fn: movimientosList_, roles: ['admin', 'vendedor'] },
 

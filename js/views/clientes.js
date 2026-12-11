@@ -29,6 +29,7 @@
     el.innerHTML = `
       <div class="page-head">
         <div style="flex:1"><h1>Clientes</h1><p>${st.clientes.length} clientes · ${conCompras} con compras · ${U.money(total)} vendidos</p></div>
+        ${App.esAdmin() ? `<button class="btn btn-ghost" id="c-sel" title="Elegir varios clientes para borrarlos">${U.icon('trash')} Borrar varios</button>` : ''}
         <button class="btn btn-gold" id="c-new">${U.icon('plus')} Nuevo cliente</button>
       </div>
       <div class="search">${U.icon('search')}
@@ -47,16 +48,36 @@
       pintarLista(el);
     });
     U.$('#c-new', el).onclick = () => abrirForm(null);
+    const sb = U.$('#c-sel', el); if (sb) sb.onclick = () => sel.iniciar();
+    listaEl = el;
     pintarLista(el);
   }
 
-  function pintarLista(el) {
+  let listaEl = null;
+  const visiblesIds = () => filtrar().map((c) => c.Id);
+  const sel = Seleccion({
+    singular: 'cliente', plural: 'clientes', papelera: 'Clientes borrados',
+    repintar: () => { if (listaEl) pintarLista(listaEl); },
+    visibles: visiblesIds,
+    async borrar(ids) {
+      await API.call('clientes.borrar', { ids });
+      const fuera = new Set(ids);
+      st.clientes = st.clientes.filter((c) => !fuera.has(c.Id));
+      if (listaEl) renderLista(listaEl);
+    }
+  });
+
+  function filtrar() {
     const toks = U.norm(st.q).split(/\s+/).filter(Boolean);
-    const lista = st.clientes.filter((c) => {
+    return st.clientes.filter((c) => {
       if (!toks.length) return true;
       const h = U.norm([c.Nombre, c.WhatsApp, c.CedulaRuc, c.Email].join(' '));
       return toks.every((t) => h.includes(t));
-    }).sort((a, b) => st.orden === 'nombre' ? a.Nombre.localeCompare(b.Nombre, 'es')
+    });
+  }
+
+  function pintarLista(el) {
+    const lista = filtrar().sort((a, b) => st.orden === 'nombre' ? a.Nombre.localeCompare(b.Nombre, 'es')
       : st.orden === 'reciente' ? String(b.Ultima).localeCompare(String(a.Ultima))
       : b.Total - a.Total);
     const box = U.$('#c-list', el);
@@ -65,13 +86,14 @@
       return;
     }
     box.innerHTML = lista.map((c) => `
-      <button class="crow" data-id="${U.esc(c.Id)}">
+      <button class="crow" data-id="${U.esc(c.Id)}" data-sel="${U.esc(c.Id)}">
         <span class="avatar">${U.esc(U.iniciales(c.Nombre))}</span>
         <span class="ninfo"><b>${U.esc(c.Nombre)}</b>
           <small>${U.esc(c.WhatsApp || 'sin WhatsApp')}${c.CedulaRuc ? ' · ' + U.esc(c.CedulaRuc) : ''}</small></span>
         <span class="cstat"><b>${U.money(c.Total)}</b><small>${c.Compras} ${c.Compras === 1 ? 'compra' : 'compras'}${c.Ultima ? ' · ' + U.fecha(c.Ultima) : ''}</small></span>
       </button>`).join('');
-    U.$$('.crow', box).forEach((b) => b.onclick = () => abrirFicha(st.clientes.find((c) => c.Id === b.dataset.id)));
+    U.$$('.crow', box).forEach((b) => b.onclick = () => sel.activo ? sel.toggle(b.dataset.sel, b) : abrirFicha(st.clientes.find((c) => c.Id === b.dataset.id)));
+    sel.decorar(box);
   }
 
   /* ---------------- Ranking ---------------- */
@@ -121,9 +143,21 @@
         <h4 class="card-title" style="margin-top:14px">${U.icon('history')} Historial de compras</h4>
         <div id="f-hist"><div class="skel" style="height:120px"></div></div>`,
       footer: `${c.WhatsApp ? `<a class="btn btn-wa" style="flex:0 0 auto" href="${U.waLink(c.WhatsApp, `Hola ${c.Nombre.split(' ')[0]} 👋, le saludamos de TERMOELECTRIC.`)}" target="_blank" rel="noopener">${U.icon('whatsapp')}</a>` : ''}
+        ${App.esAdmin() ? `<button class="btn btn-danger" data-del style="flex:0 0 auto" title="Borrar cliente" aria-label="Borrar cliente">${U.icon('trash')}</button>` : ''}
         <button class="btn btn-ghost" data-edit>${U.icon('edit')} Editar</button>
         <a class="btn btn-primary" href="#/ventas" data-close>${U.icon('cart')} Nueva venta</a>`,
-      onMount(el, mm) { U.$('[data-edit]', el).onclick = () => { mm.close(); abrirForm(c); }; }
+      onMount(el, mm) {
+        U.$('[data-edit]', el).onclick = () => { mm.close(); abrirForm(c); };
+        const bd = U.$('[data-del]', el); if (bd) bd.onclick = async () => {
+          if (!await U.confirm(`¿Borrar a "${c.Nombre}"? Sus notas de venta se conservan y queda en Ajustes → Clientes borrados, desde donde puedes restaurarlo.`, { titulo: 'Borrar cliente', ok: 'Borrar', peligro: true })) return;
+          try {
+            await API.call('clientes.borrar', { ids: [c.Id] });
+            st.clientes = st.clientes.filter((x) => x.Id !== c.Id);
+            mm.close(); if (listaEl && document.body.contains(listaEl)) renderLista(listaEl);
+            U.toast('Cliente en Ajustes → Clientes borrados.');
+          } catch (ex) { U.toast(ex.message, 'err'); }
+        };
+      }
     });
     try {
       const r = await API.call('ventas.list', { clienteId: c.Id, limite: 100 });

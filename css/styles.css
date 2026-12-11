@@ -829,3 +829,30 @@ label.check input { width: 18px; height: 18px; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; vertical-align: middle; }
 @media (max-width: 520px) { .gbar { grid-template-columns: 105px 1fr auto; } .hist-col b { font-size: 9.5px; } }
 .field .search input { padding-left: 42px; }
+
+/* ---------- Borrar varios y papelera ---------- */
+.sel-mode .prow, .sel-mode .crow { position: relative; }
+.sel-mode .prow::after, .sel-mode .crow::after {
+  content: ''; position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid #9aa3ae; background: #fff; box-sizing: border-box;
+}
+.sel-mode .picked { outline: 2px solid var(--bad); outline-offset: -2px; background: var(--bad-bg); }
+.sel-mode .picked::after {
+  border-color: var(--bad); background: var(--bad) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/14px no-repeat;
+}
+.selbar { position: fixed; left: 0; right: 0; bottom: calc(var(--bottom) + env(safe-area-inset-bottom, 0px)); z-index: 70; padding: 8px 10px; }
+.selbar-in { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 900px; margin: 0 auto;
+  background: var(--negro); color: #fff; border-radius: 14px; padding: 8px 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.selbar-in .sp { flex: 1; }
+.selbar-in .btn-ghost { color: #fff; border-color: rgba(255,255,255,.25); background: transparent; }
+.selbar-n { margin-right: 4px; white-space: nowrap; }
+@media (min-width: 900px) { .selbar { left: var(--side); bottom: 0; padding: 12px 20px; } }
+.pap { margin-top: 14px; }
+.pap-list { display: flex; flex-direction: column; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.pap-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.pap-row:last-child { border-bottom: 0; }
+.pap-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pap-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pap-info small { color: var(--muted); font-size: 12px; }
+.pap-vacio { margin: 0; }
+.plist.sel-mode { padding-bottom: 84px; }

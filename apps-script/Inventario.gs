@@ -76,7 +76,10 @@ function productoSave_(d, u) {
     } else {
       if (!codigo) codigo = generarCodigo_(categoria);
       if (!/^[A-Z0-9._-]{2,30}$/.test(codigo)) throw new Error('Código no válido (solo letras, números y guiones).');
-      if (buscarProducto_(codigo)) throw new Error('Ya existe un producto con el código ' + codigo + '.');
+      const ya = buscarProducto_(codigo);
+      if (ya) throw new Error(bool_(ya.Activo, true)
+        ? 'Ya existe un producto con el código ' + codigo + '.'
+        : 'El código ' + codigo + ' es de "' + ya.Nombre + '", que está en Ajustes → Inventario borrado. Restáuralo o usa otro código.');
     }
 
     const datos = {
@@ -110,13 +113,9 @@ function productoSave_(d, u) {
   });
 }
 
-function productoDelete_(d) {
-  return conLock_(function () {
-    const p = buscarProducto_(d.Codigo);
-    if (!p) throw new Error('Producto no encontrado.');
-    actualizarFila_('Productos', p._row, { Activo: false, Actualizado: new Date() });
-    return true;
-  });
+function productoDelete_(d, u) {
+  if (!productosBorrar_({ codigos: [d.Codigo] }, u).borrados) throw new Error('Producto no encontrado.');
+  return true;
 }
 
 /* ---------------- Movimientos de stock ---------------- */

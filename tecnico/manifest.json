@@ -1,10 +1,33 @@
 {
   "name": "TERMOELECTRIC · Técnico",
   "short_name": "Técnico",
+  "description": "App del técnico",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0b0d12",
   "theme_color": "#0b0d12",
-  "icons": [{ "src": "../assets/icon-192.jpg", "sizes": "192x192", "type": "image/jpeg" }]
+  "lang": "es",
+  "icons": [
+    {
+      "src": "../assets/icons/tec-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../assets/icons/tec-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../assets/icons/tec-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }

@@ -276,3 +276,13 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 - En la página de marcar el empleado tiene **Avisar atraso o falta** (motivo + foto opcional). Queda pendiente en *Empleados → Avisos* para aprobar o rechazar.
 - El rol de pago en PDF muestra la novedad de cada día y los descuentos.
 
+### App instalable (iPhone y Android)
+- Las tres páginas se instalan como app, cada una con su ícono: **Termoelectric** (sistema, rayo), **Técnico** (técnico con casco) y **Marcar** (reloj).
+- iPhone: abrir el enlace en **Safari → Compartir → Agregar a pantalla de inicio**. Android: **Chrome → ⋮ → Instalar app**.
+- Se abre en pantalla completa con pantalla de carga. No guarda copias: siempre carga la versión más nueva.
+
+### Borrar y papelera
+- *Inventario* y *Clientes* (solo el dueño): **Borrar varios** → tocar los que se van (o **Todos** y quitar los que se quedan) → **Borrar**. También se borra uno desde su ficha.
+- Nada se pierde: queda en **Ajustes → Inventario borrado / Clientes borrados**, con fecha y quién lo borró, y se puede **Restaurar**. Las ventas, compras y movimientos antiguos no cambian.
+- Si un cliente borrado vuelve a comprar con su mismo WhatsApp o cédula, vuelve solo a la lista.
+

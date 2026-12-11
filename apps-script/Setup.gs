@@ -13,13 +13,13 @@ const SCHEMA = {
   Config:          ['Clave', 'Valor', 'Descripcion'],
   Usuarios:        ['Usuario', 'Nombre', 'Rol', 'PinHash', 'Activo', 'Creado'],
   Productos:       ['Codigo', 'Nombre', 'Categoria', 'Marca', 'Unidad', 'Stock', 'StockMin', 'Costo', 'Precio',
-                    'Ubicacion', 'FotoId', 'FotoUrl', 'AlertaEnviada', 'Activo', 'Creado', 'Actualizado'],
+                    'Ubicacion', 'FotoId', 'FotoUrl', 'AlertaEnviada', 'Activo', 'Creado', 'Actualizado', 'Borrado', 'BorradoPor'],
   Movimientos:     ['Id', 'Fecha', 'Codigo', 'Producto', 'Tipo', 'Cantidad', 'StockAntes', 'StockDespues',
                     'Referencia', 'Usuario', 'Nota'],
   Alertas:         ['Id', 'Fecha', 'Tipo', 'Codigo', 'Mensaje', 'Leida', 'CorreoEnviado'],
 
   // ---- Fase 2: Ventas y Clientes ----
-  Clientes:        ['Id', 'Nombre', 'WhatsApp', 'CedulaRuc', 'Direccion', 'Email', 'Descuento', 'Creado'],
+  Clientes:        ['Id', 'Nombre', 'WhatsApp', 'CedulaRuc', 'Direccion', 'Email', 'Descuento', 'Creado', 'Activo', 'Borrado', 'BorradoPor'],
   Ventas:          ['Numero', 'Fecha', 'ClienteId', 'Cliente', 'WhatsApp', 'CedulaRuc', 'Total', 'Recibido',
                     'Vuelto', 'Metodo', 'PdfId', 'PdfUrl', 'Usuario', 'Estado',
                     'Subtotal', 'Descuento', 'Pagado', 'Saldo', 'EstadoPago', 'Entrega', 'FechaEntrega',
@@ -168,7 +168,7 @@ function desbloquearUsuarios() {
  * Versión del esquema de hojas. Al subirla, la próxima petición a la API crea
  * solas las hojas/columnas nuevas (no hace falta volver a ejecutar setup).
  */
-const ESQUEMA_VERSION = 7;
+const ESQUEMA_VERSION = 8;
 
 function asegurarEsquema_() {
   const props = PropertiesService.getScriptProperties();

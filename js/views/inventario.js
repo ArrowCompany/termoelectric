@@ -20,6 +20,7 @@
       ${API.demo ? `<div class="demo-bar">${U.icon('info')}<span>Modo demo: los cambios se guardan solo en este navegador. Los correos de alerta se simulan.</span></div>` : ''}
       <div class="page-head">
         <div style="flex:1"><h1>Inventario</h1><p id="inv-sub">Cargando…</p></div>
+        ${App.esAdmin() ? `<button class="btn btn-ghost" id="inv-sel" title="Elegir varios productos para borrarlos">${U.icon('trash')} Borrar varios</button>` : ''}
         ${puedeEditar() ? `<button class="btn btn-ghost" id="inv-foto" title="Pasar al inventario lo anotado en el cuaderno">${U.icon('camera')} Desde foto</button>
           <button class="btn btn-gold" id="inv-new">${U.icon('plus')} Nuevo producto</button>` : ''}
       </div>
@@ -38,6 +39,7 @@
     U.$('#inv-clear', el).onclick = () => { st.q = ''; q.value = ''; U.$('#inv-clear', el).classList.add('hidden'); pintarLista(); q.focus(); };
     const nb = U.$('#inv-new', el); if (nb) nb.onclick = () => abrirForm(null);
     const fb = U.$('#inv-foto', el); if (fb) fb.onclick = importarFoto;
+    const sb = U.$('#inv-sel', el); if (sb) sb.onclick = () => sel.iniciar();
 
     st.productos = await API.call('productos.list');
     pintarTodo();
@@ -52,6 +54,18 @@
   const buscar = (cod) => st.productos.find((p) => String(p.Codigo).toUpperCase() === String(cod).toUpperCase());
 
   function pintarTodo() { pintarKpis(); pintarChips(); pintarLista(); }
+
+  const sel = Seleccion({
+    singular: 'producto', plural: 'productos', papelera: 'Inventario borrado',
+    repintar: () => pintarLista(),
+    visibles: () => filtrados().map((p) => p.Codigo),
+    async borrar(ids) {
+      await API.call('productos.borrar', { codigos: ids });
+      const fuera = new Set(ids.map((c) => String(c).toUpperCase()));
+      st.productos = st.productos.filter((p) => !fuera.has(String(p.Codigo).toUpperCase()));
+      pintarKpis(); pintarChips();
+    }
+  });
 
   function pintarKpis() {
     const ps = st.productos;
@@ -108,7 +122,7 @@
     }
     el.innerHTML = lista.map((p) => {
       const e = U.estadoStock(p);
-      return `<button class="prow ${e.k}" data-cod="${U.esc(p.Codigo)}">
+      return `<button class="prow ${e.k}" data-cod="${U.esc(p.Codigo)}" data-sel="${U.esc(p.Codigo)}">
         ${thumb(p)}
         <div style="min-width:0"><div class="pname">${U.esc(p.Nombre)}</div>
           <div class="pmeta">${U.esc(p.Codigo)}${p.Marca ? ' · ' + U.esc(p.Marca) : ''}<span class="cat-m"> · ${U.esc(p.Categoria)}</span></div></div>
@@ -121,7 +135,8 @@
         </div>
       </button>`;
     }).join('');
-    U.$$('.prow', el).forEach((b) => b.onclick = () => abrirDetalle(buscar(b.dataset.cod)));
+    U.$$('.prow', el).forEach((b) => b.onclick = () => sel.activo ? sel.toggle(b.dataset.sel, b) : abrirDetalle(buscar(b.dataset.cod)));
+    sel.decorar(el);
   }
 
   /** Reemplaza el producto en la lista local tras guardar. */
@@ -171,11 +186,11 @@
         const bv = U.$('[data-vender]', el); if (bv) bv.onclick = () => { mm.close(); App.go('ventas', { add: p.Codigo }); };
         const be = U.$('[data-edit]', el); if (be) be.onclick = () => { mm.close(); abrirForm(p); };
         const bd = U.$('[data-del]', el); if (bd) bd.onclick = async () => {
-          if (!await U.confirm(`¿Eliminar "${p.Nombre}" del inventario? Su historial se conserva.`, { titulo: 'Eliminar producto', ok: 'Eliminar', peligro: true })) return;
+          if (!await U.confirm(`¿Borrar "${p.Nombre}" del inventario? Queda en Ajustes → Inventario borrado, desde donde puedes restaurarlo.`, { titulo: 'Borrar producto', ok: 'Borrar', peligro: true })) return;
           try {
             await API.call('productos.delete', { Codigo: p.Codigo });
             st.productos = st.productos.filter((x) => x.Codigo !== p.Codigo);
-            pintarTodo(); mm.close(); U.toast('Producto eliminado.');
+            pintarTodo(); mm.close(); U.toast('Producto en Ajustes → Inventario borrado.');
           } catch (ex) { U.toast(ex.message, 'err'); }
         };
       }
