@@ -7,6 +7,7 @@
   const CATS = ['Aires', 'Refrigeradoras', 'Lavadoras', 'Cocinas', 'Microondas', 'Gases', 'Otros'];
   const UNIDADES = [['unidad', 'Unidad'], ['libra', 'Libra (lb)'], ['metro', 'Metro (m)']];
   const st = { productos: [], q: '', cat: '', estado: '' };
+  const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   let root = null;
 
   const puedeEditar = () => ['admin', 'vendedor'].includes(App.user.rol);
@@ -237,6 +238,8 @@
         <div class="stock-preview"><div><small class="muted">Stock actual</small><br><b>${U.qty(p.Stock)}</b></div>
           <span class="arrow" style="font-size:22px">→</span>
           <div><small class="muted">Quedará</small><br><b id="mv-res">${U.qty(p.Stock)}</b></div></div>
+        <label class="field" id="mv-fecha-box"><span>Fecha <em>(cámbiala si fue en otro día)</em></span>
+          <input type="date" id="mv-fecha" value="${hoyIso()}" max="${hoyIso()}" style="max-width:220px"></label>
         <label class="field"><span>Nota <em>(opcional)</em></span>
           <input id="mv-nota" maxlength="200" placeholder="Ej.: llegó pedido, producto dañado, conteo de fin de mes…"></label>
         <p class="form-error" id="mv-err" style="color:var(--bad)"></p>`,
@@ -254,6 +257,7 @@
         const setTipo = (t) => {
           tipo = t;
           U.$$('#mv-seg button', el).forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+          U.$('#mv-fecha-box', el).style.display = t === 'Ajuste' ? 'none' : '';
           U.$('#mv-lbl', el).textContent = t === 'Ajuste' ? 'Stock contado (nuevo stock real)' : t === 'Entrada' ? 'Cantidad que entra' : 'Cantidad que sale';
           calc();
         };
@@ -264,10 +268,12 @@
           err.textContent = '';
           const n = U.num(cant.value);
           if (cant.value.trim() === '' || (tipo !== 'Ajuste' && n <= 0) || n < 0) { err.textContent = 'Ingresa una cantidad válida.'; cant.focus(); return; }
+          const fecha = U.$('#mv-fecha', el).value;
+          if (tipo !== 'Ajuste' && (!fecha || fecha > hoyIso())) { err.textContent = 'Revisa la fecha: no puede estar vacía ni ser futura.'; return; }
           if (calc() < 0) { err.textContent = `No hay suficiente stock. Disponible: ${U.qtyU(p.Stock, p.Unidad)}.`; return; }
           const restore = U.busy(U.$('#mv-ok', el));
           try {
-            const r = await API.call('stock.mover', { codigo: p.Codigo, tipo, cantidad: n, nota: U.$('#mv-nota', el).value.trim() });
+            const r = await API.call('stock.mover', { codigo: p.Codigo, tipo, cantidad: n, fecha: tipo === 'Ajuste' ? '' : fecha, nota: U.$('#mv-nota', el).value.trim() });
             actualizarLocal(r.producto);
             m.close();
             U.toast(`${tipo} registrada. Stock de ${r.producto.Nombre}: ${U.qtyU(r.producto.Stock, r.producto.Unidad)}`);

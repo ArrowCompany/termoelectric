@@ -214,7 +214,7 @@
       if (despues < 0) throw new Error(`Stock insuficiente de "${p.Nombre}". Disponible: ${U.qty(antes)} ${U.uni(p.Unidad)}.`);
     }
     p.Stock = r3(despues); p.Actualizado = iso(new Date());
-    const mov = { Id: id('M'), Fecha: iso(new Date()), Codigo: p.Codigo, Producto: p.Nombre, Tipo: o.tipo, Cantidad: movCant,
+    const mov = { Id: id('M'), Fecha: o.fecha && o.fecha < iso(new Date()).slice(0, 10) ? o.fecha + 'T12:00:00' : iso(new Date()), Codigo: p.Codigo, Producto: p.Nombre, Tipo: o.tipo, Cantidad: movCant,
       StockAntes: antes, StockDespues: p.Stock, Referencia: o.referencia || '', Usuario: o.usuario || '', Nota: o.nota || '' };
     db.movimientos.push(mov);
     const alerta = revisarAlerta(p);
@@ -288,7 +288,7 @@
     'productos.delete'(d) { const p = buscar(d.Codigo); if (!p) throw new Error('Producto no encontrado.'); p.Activo = false; return true; },
     'stock.mover'(d, u) {
       if (!['Entrada', 'Salida', 'Ajuste'].includes(d.tipo)) throw new Error('Tipo de movimiento no válido.');
-      return mover({ codigo: d.codigo, tipo: d.tipo, cantidad: d.cantidad, nota: d.nota, usuario: u.nombre });
+      return mover({ codigo: d.codigo, tipo: d.tipo, cantidad: d.cantidad, fecha: d.tipo === 'Ajuste' ? '' : d.fecha, nota: d.nota, usuario: u.nombre });
     },
     'movimientos.list'(d) {
       const c = String(d.codigo || '').toUpperCase();

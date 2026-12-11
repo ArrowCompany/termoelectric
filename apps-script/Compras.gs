@@ -139,7 +139,10 @@ function compraRegistrar_(d, u) {
       return p;
     });
     const id = 'C-' + siguienteCorrelativo_('CORRELATIVO_COMPRA', 6);
-    const ahora = new Date();
+    // Fecha de la compra: hoy o una fecha pasada (ej. compras de julio registradas después)
+    const ahora = fechaPasada_(d.fecha);
+    const diaCompra = fechaCelda_(ahora);
+    const comprasPrevias = leerTabla_('Compras');
     let factura = null;
     if (d.factura) {
       if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(d.factura))) throw new Error('Foto de la factura no válida.');
@@ -155,13 +158,17 @@ function compraRegistrar_(d, u) {
       total += tot;
       agregarFila_('Compras', { Id: id, Fecha: ahora, ProveedorId: prov.Id, Proveedor: prov.Nombre, Codigo: String(p.Codigo), Producto: p.Nombre,
         Cantidad: cant, CostoUnit: costo, Total: tot, PrecioVenta: pv, FacturaId: factura ? factura.id : '', FacturaUrl: factura ? factura.url : '', Usuario: u.nombre });
-      const mov = moverStock_({ codigo: p.Codigo, tipo: 'Compra', cantidad: cant, referencia: id, nota: 'Compra a ' + prov.Nombre, usuario: u.nombre });
+      const mov = moverStock_({ codigo: p.Codigo, tipo: 'Compra', cantidad: cant, fecha: ahora, referencia: id, nota: 'Compra a ' + prov.Nombre, usuario: u.nombre });
       if (mov && mov.alerta) alertas.push(mov.alerta);
       // El costo del producto pasa a ser el de esta compra; el precio de venta si se cambió
-      const cambios = { Costo: costo, Actualizado: ahora };
-      if (pv !== num_(p.Precio)) cambios.Precio = pv;
-      actualizarFila_('Productos', buscarProducto_(p.Codigo)._row, cambios);
-      precioProveedorSet_(prov.Id, p.Codigo, costo);
+      // Si ya hay una compra más reciente de este producto, una compra antigua no cambia el costo ni el precio actual
+      const hayPosterior = comprasPrevias.some(function (c) { return String(c.Codigo) === String(p.Codigo) && fechaCelda_(c.Fecha) > diaCompra; });
+      if (!hayPosterior) {
+        const cambios = { Costo: costo, Actualizado: new Date() };
+        if (pv !== num_(p.Precio)) cambios.Precio = pv;
+        actualizarFila_('Productos', buscarProducto_(p.Codigo)._row, cambios);
+        precioProveedorSet_(prov.Id, p.Codigo, costo);
+      }
     });
     return { compra: compraGet_({ id: id }), alertas: alertas };
   });

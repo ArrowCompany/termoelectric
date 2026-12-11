@@ -156,7 +156,7 @@ function moverStock_(o) {
     p.Stock = despues;
 
     const mov = {
-      Id: id_('M'), Fecha: new Date(), Codigo: p.Codigo, Producto: p.Nombre, Tipo: o.tipo,
+      Id: id_('M'), Fecha: o.fecha || new Date(), Codigo: p.Codigo, Producto: p.Nombre, Tipo: o.tipo,
       Cantidad: movCant, StockAntes: antes, StockDespues: despues,
       Referencia: o.referencia || '', Usuario: o.usuario || '', Nota: o.nota || ''
     };
@@ -173,8 +173,25 @@ function stockMover_(d, u) {
   if (['Entrada', 'Salida', 'Ajuste'].indexOf(d.tipo) === -1) throw new Error('Tipo de movimiento no válido.');
   return moverStock_({
     codigo: d.codigo, tipo: d.tipo, cantidad: d.cantidad,
+    // El ajuste (reconteo) siempre es de hoy; entradas y salidas pueden ser de una fecha pasada
+    fecha: d.tipo === 'Ajuste' ? null : fechaPasada_(d.fecha),
     nota: String(d.nota || '').slice(0, 300), usuario: u.nombre
   });
+}
+
+/**
+ * Fecha de un registro que puede ser del pasado (ej. una compra de julio).
+ * Vacía o de hoy → ahora mismo. Pasada → ese día a las 12:00. Futura → error.
+ */
+function fechaPasada_(f) {
+  if (!f) return new Date();
+  const s = fechaValida_(f);
+  const hoy = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  if (s > hoy) throw new Error('La fecha no puede ser futura.');
+  if (s < '2000-01-01') throw new Error('Revisa la fecha.');
+  if (s === hoy) return new Date();
+  const p = s.split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2], 12);
 }
 
 function movimientosList_(d) {

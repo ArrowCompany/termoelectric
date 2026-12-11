@@ -6,6 +6,7 @@
 (function () {
   const st = { proveedores: null, productos: null, prov: '' };
   const pct = (v) => U.qty(U.round(v, 1)) + ' %';
+  const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
   async function cargar(forzar) {
     const [ps, prods] = await Promise.all([
@@ -75,7 +76,8 @@
       U.toast('Primero agrega un proveedor.', 'warn');
       return formProveedor(null, () => nuevaCompra(pre, alGuardar));
     }
-    const v = { proveedorId: pre.proveedorId || st.prov || '', items: [], factura: '', q: '' };
+    const hoy = hoyIso();
+    const v = { proveedorId: pre.proveedorId || st.prov || '', fecha: hoy, items: [], factura: '', q: '' };
     let precios = [];
     const m = U.modal({ title: 'Registrar compra', size: 'lg', body: '<div id="nc"></div>',
       footer: `<span class="nc-total" id="nc-tot"></span><button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-gold" id="nc-ok">${U.icon('check')} Guardar compra</button>` });
@@ -103,6 +105,8 @@
         <div class="field"><span>Proveedor</span><div class="nv-row"><select class="input" id="nc-prov"><option value="">Elige el proveedor…</option>${st.proveedores.filter((p) => p.Activo).map((p) =>
           `<option value="${U.esc(p.Id)}" ${p.Id === v.proveedorId ? 'selected' : ''}>${U.esc(p.Nombre)}</option>`).join('')}</select>
           <button type="button" class="btn btn-ghost" id="nc-prov-new" title="Nuevo proveedor">${U.icon('plus')}</button></div></div>
+        <label class="field"><span>Fecha de la compra <em>(cámbiala si es una compra anterior)</em></span>
+          <input type="date" class="input" id="nc-fecha" value="${U.esc(v.fecha)}" max="${hoy}" style="max-width:220px"></label>
         <div class="field"><span>Productos</span>
           <div class="search" style="margin:0">${U.icon('search')}<input id="nc-q" placeholder="Buscar producto: gas, capacitor, código…" autocomplete="off" value="${U.esc(v.q)}"></div>
           <div class="nv-res" id="nc-res"></div></div>
@@ -125,6 +129,7 @@
         <p class="form-error" id="nc-err" style="color:var(--bad)"></p>`;
       pintarTotal();
       U.$('#nc-prov', box).onchange = async (e) => { v.proveedorId = e.target.value; await cargarPrecios(); v.items.forEach((x) => { x.provPrecio = precioProv(x.codigo); }); pintar(); };
+      U.$('#nc-fecha', box).onchange = (e) => { v.fecha = e.target.value; };
       U.$('#nc-prov-new', box).onclick = () => formProveedor(null, async (p) => { await cargar(true); v.proveedorId = p.Id; await cargarPrecios(); pintar(); });
       const q = U.$('#nc-q', box);
       const buscar = () => {
@@ -165,14 +170,16 @@
       const err = U.$('#nc-err', box);
       if (!v.proveedorId) { err.textContent = 'Elige el proveedor.'; return; }
       if (!v.items.length) { err.textContent = 'Agrega al menos un producto.'; return; }
+      if (!v.fecha) { err.textContent = 'Elige la fecha de la compra.'; return; }
+      if (v.fecha > hoy) { err.textContent = 'La fecha no puede ser futura.'; return; }
       const mal = v.items.find((x) => !(U.num(x.cantidad) > 0) || !(U.num(x.costoUnit) > 0));
       if (mal) { err.textContent = `Revisa cantidad y costo de “${mal.nombre}”.`; return; }
       const restore = U.busy(e.currentTarget, 'Guardando…');
       try {
-        const r = await API.call('compras.registrar', { proveedorId: v.proveedorId, factura: v.factura,
+        const r = await API.call('compras.registrar', { proveedorId: v.proveedorId, fecha: v.fecha, factura: v.factura,
           items: v.items.map((x) => ({ codigo: x.codigo, cantidad: U.num(x.cantidad), costoUnit: U.num(x.costoUnit), precioVenta: U.num(x.precioVenta) })) });
         m.close();
-        U.toast(`Compra ${r.compra.Id} guardada: el stock ya subió.`);
+        U.toast(v.fecha === hoy ? `Compra ${r.compra.Id} guardada: el stock ya subió.` : `Compra ${r.compra.Id} guardada con fecha ${U.fecha(v.fecha + 'T12:00')}: el stock ya subió.`);
         verCompra(r.compra);
         st.productos = null;
         if (alGuardar) alGuardar();
