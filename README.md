@@ -257,3 +257,8 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 - **Clientes:** se identifican por WhatsApp o cédula/RUC, así no se duplican. Los números de Ecuador se convierten solos al formato de WhatsApp (0991234567 → 593991234567).
 - **Roles:** admin ve todo · vendedor: inventario y ventas · técnico: app del técnico · empleado: solo marcar.
 - Sesión de 6 horas; 5 intentos de PIN fallidos bloquean ese usuario 10 minutos.
+
+### Inventario desde foto del cuaderno (Gemini)
+- *Inventario → Desde foto*: se toma la foto de una página del cuaderno, Gemini la lee y arma una tabla (nombre, cantidad, unidad, costo, precio, categoría). Las filas dudosas salen en amarillo. **Nada se guarda hasta revisar y tocar Guardar.**
+- Si el producto ya existe se suma al stock (o, en modo *Conteo*, el stock queda igual a lo anotado); si no, se crea con código nuevo. Todo queda en Movimientos.
+- Activación (una vez): 1) en el editor de Apps Script ejecutar la función `autorizarIA` y aceptar el permiso; 2) en *Ajustes → Inventario desde foto* pegar la clave de Google AI Studio (`AIza…`). La clave se guarda en las propiedades privadas del script, no en la hoja ni en GitHub.

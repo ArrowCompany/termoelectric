@@ -11,12 +11,39 @@
       <div class="two-col">
         <div class="card"><h3 class="card-title">${U.icon('settings')} Negocio y alertas</h3><div id="aj-cfg"><div class="skel" style="height:300px"></div></div></div>
         <div class="card"><h3 class="card-title">${U.icon('users')} Usuarios<span class="sp"></span>
-          <button class="btn btn-sm btn-gold" id="aj-new">${U.icon('plus')} Nuevo</button></h3><div id="aj-users"><div class="skel" style="height:160px"></div></div></div>
+          <button class="btn btn-sm btn-gold" id="aj-new">${U.icon('plus')} Nuevo</button></h3><div id="aj-users"><div class="skel" style="height:160px"></div></div>
+          <h3 class="card-title" style="margin-top:22px">${U.icon('camera')} Inventario desde foto (Gemini)</h3><div id="aj-ia"><div class="skel" style="height:90px"></div></div></div>
       </div>`;
     U.$('#aj-new', el).onclick = () => abrirUsuario(null, el);
     const [cfg, users] = await Promise.all([API.call('config.get'), API.call('usuarios.list')]);
     pintarConfig(el, cfg);
     pintarUsuarios(el, users);
+    if (!API.demo) API.call('ia.estado').then((r) => pintarIA(el, r)).catch((e) => { U.$('#aj-ia', el).textContent = e.message; });
+    else U.$('#aj-ia', el).innerHTML = '<p class="muted">No disponible en modo demo.</p>';
+  }
+
+  function pintarIA(el, r) {
+    const box = U.$('#aj-ia', el);
+    box.innerHTML = `
+      <p class="muted" style="font-size:13px;margin:0 0 10px">${r.activa
+        ? `<b class="ok-t">✓ Activa</b> · clave terminada en <code>…${U.esc(r.termina)}</code>. Para cambiarla, pega otra y guarda.`
+        : 'Pega aquí la clave de Google AI Studio (empieza con <code>AIza</code>). Se guarda en el servidor y no se vuelve a mostrar.'}</p>
+      <label class="field"><span>Clave de Gemini</span><input id="ia-key" type="password" autocomplete="off" spellcheck="false" placeholder="${r.activa ? '••••••••••••' + U.esc(r.termina) : 'AIza…'}"></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" id="ia-ok">${U.icon('check')} Guardar y probar</button>
+        ${r.activa ? `<button class="btn btn-ghost btn-sm" id="ia-off">Quitar clave</button>` : ''}</div>`;
+    U.$('#ia-ok', box).onclick = async (e) => {
+      const clave = U.$('#ia-key', box).value.trim();
+      if (!clave) return U.toast('Pega la clave primero.', 'warn');
+      const restore = U.busy(e.currentTarget, 'Probando…');
+      try { const x = await API.call('ia.clave.save', { clave }); U.toast('Clave guardada. Ya puedes importar desde foto en Inventario.'); pintarIA(el, x); }
+      catch (ex) { U.toast(ex.message, 'err'); restore(); }
+    };
+    const off = U.$('#ia-off', box);
+    if (off) off.onclick = async () => {
+      if (!(await U.confirm('¿Quitar la clave de Gemini? La lectura de fotos dejará de funcionar.', { ok: 'Quitar' }))) return;
+      try { pintarIA(el, await API.call('ia.clave.save', { clave: '' })); U.toast('Clave quitada.'); } catch (ex) { U.toast(ex.message, 'err'); }
+    };
   }
 
   function pintarConfig(el, c) {

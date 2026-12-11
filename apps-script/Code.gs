@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '5.1.0-tecnico';
+const APP_VERSION = '5.2.0-importar-foto';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -55,6 +55,10 @@ function rutas_() {
     // Inventario
     'productos.list':   { fn: productosList_, roles: TODOS },
     'productos.save':   { fn: productoSave_, roles: ['admin', 'vendedor'] },
+    'ia.estado':        { fn: iaEstado_, roles: ['admin', 'vendedor'] },
+    'ia.clave.save':    { fn: iaClaveSave_, roles: ['admin'] },
+    'inv.foto.leer':    { fn: invFotoLeer_, roles: ['admin', 'vendedor'] },
+    'inv.importar':     { fn: invImportar_, roles: ['admin', 'vendedor'] },
     'productos.delete': { fn: productoDelete_, roles: ['admin'] },
     'stock.mover':      { fn: stockMover_, roles: ['admin', 'vendedor'] },
     'movimientos.list': { fn: movimientosList_, roles: ['admin', 'vendedor'] },

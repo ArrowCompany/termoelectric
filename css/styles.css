@@ -748,3 +748,20 @@ label.check input { width: 18px; height: 18px; }
 .tec-res .kpis { margin: 10px 0 0; grid-template-columns: repeat(4, minmax(0,1fr)); }
 .tec-res .kpi { padding: 9px 10px; } .tec-res .kpi .val { font-size: 17px; }
 @media (max-width: 520px) { .tec-res .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+/* Inventario desde foto */
+.imp-top { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.imp-top small { display: block; color: var(--muted, #6b7380); font-size: 13px; margin: 2px 0 6px; }
+.imp-mini { width: 74px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); flex: none; }
+.imp-list { display: grid; gap: 8px; }
+.imp-row { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; }
+.imp-row.dudoso { border-color: #f5b301; background: #fffbea; }
+.imp-row.off { opacity: .45; }
+.imp-chk input { width: 20px; height: 20px; margin-top: 10px; }
+.imp-main { flex: 1; min-width: 0; }
+.imp-nom { font-weight: 700; width: 100%; }
+.imp-est { margin: 6px 0; font-size: 13px; } .imp-est select { font-size: 13px; padding: 6px 8px; width: 100%; }
+.imp-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)) 1.4fr; gap: 6px; }
+.imp-grid label small { display: block; font-size: 11px; color: #6b7380; }
+.imp-grid .input { width: 100%; padding: 7px 8px; font-size: 14px; }
+@media (max-width: 600px) { .imp-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } .imp-cat { grid-column: span 2; } }

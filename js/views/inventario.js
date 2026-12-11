@@ -20,7 +20,8 @@
       ${API.demo ? `<div class="demo-bar">${U.icon('info')}<span>Modo demo: los cambios se guardan solo en este navegador. Los correos de alerta se simulan.</span></div>` : ''}
       <div class="page-head">
         <div style="flex:1"><h1>Inventario</h1><p id="inv-sub">Cargando…</p></div>
-        ${puedeEditar() ? `<button class="btn btn-gold" id="inv-new">${U.icon('plus')} Nuevo producto</button>` : ''}
+        ${puedeEditar() ? `<button class="btn btn-ghost" id="inv-foto" title="Pasar al inventario lo anotado en el cuaderno">${U.icon('camera')} Desde foto</button>
+          <button class="btn btn-gold" id="inv-new">${U.icon('plus')} Nuevo producto</button>` : ''}
       </div>
       <div class="kpis" id="inv-kpis">${'<div class="kpi skel" style="height:108px"></div>'.repeat(4)}</div>
       <div class="search">${U.icon('search')}
@@ -36,6 +37,7 @@
     q.addEventListener('input', () => { st.q = q.value; U.$('#inv-clear', el).classList.toggle('hidden', !st.q); pintar(); });
     U.$('#inv-clear', el).onclick = () => { st.q = ''; q.value = ''; U.$('#inv-clear', el).classList.add('hidden'); pintarLista(); q.focus(); };
     const nb = U.$('#inv-new', el); if (nb) nb.onclick = () => abrirForm(null);
+    const fb = U.$('#inv-foto', el); if (fb) fb.onclick = importarFoto;
 
     st.productos = await API.call('productos.list');
     pintarTodo();
@@ -375,6 +377,121 @@
         };
       }
     });
+  }
+
+  /* ================= Importar desde foto del cuaderno ================= */
+
+  const UNIS = [['unidad', 'Unidad'], ['libra', 'Libra'], ['metro', 'Metro']];
+
+  async function importarFoto() {
+    if (API.demo) return U.toast('No disponible en modo demo.', 'warn');
+    const m = U.modal({ title: 'Inventario desde foto', size: 'lg', body: '<div id="imp"><div class="skel" style="height:160px"></div></div>',
+      footer: '<button class="btn btn-ghost" data-close>Cerrar</button><button class="btn btn-gold hidden" id="imp-ok"></button>' });
+    const box = U.$('#imp', m.el);
+    const ok = U.$('#imp-ok', m.el);
+    let ia;
+    try { ia = await API.call('ia.estado'); } catch (e) { box.innerHTML = `<p class="form-error">${U.esc(e.message)}</p>`; return; }
+    if (!ia.activa) {
+      box.innerHTML = `<div class="card empty">${U.icon('camera')}<b>Falta activar la lectura de fotos</b>
+        ${App.esAdmin() ? 'Pega la clave de Gemini en <b>Ajustes → Inventario desde foto</b>.' : 'Pide al dueño que active la clave de Gemini en Ajustes.'}
+        ${App.esAdmin() ? `<p><a class="btn btn-primary" href="#/ajustes" data-close>${U.icon('settings')} Ir a Ajustes</a></p>` : ''}</div>`;
+      return;
+    }
+    let foto = '', filas = [];
+
+    const paso1 = () => {
+      ok.classList.add('hidden');
+      box.innerHTML = `
+        <p class="muted" style="margin-top:0">Toma la foto de <b>una página</b> del cuaderno, derecha y con buena luz. El sistema la lee y te muestra una tabla para revisar. <b>Nada se guarda hasta que tú confirmes.</b></p>
+        <label class="btn btn-gold btn-lg btn-block" style="cursor:pointer">${U.icon('camera')} ${foto ? 'Tomar otra foto' : 'Tomar o elegir foto'}
+          <input type="file" accept="image/*" capture="environment" id="imp-file" hidden></label>
+        ${foto ? `<img src="${foto}" alt="Foto del cuaderno" style="display:block;max-width:100%;max-height:340px;margin:12px auto;border-radius:12px;border:1px solid var(--line)">
+          <button class="btn btn-primary btn-lg btn-block" id="imp-leer">${U.icon('search')} Leer la foto</button>` : ''}
+        <p class="form-error" id="imp-err" style="color:var(--bad)"></p>`;
+      U.$('#imp-file', box).onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        try { foto = await U.comprimirImagen(f, 1800, 0.85); paso1(); } catch (ex) { U.toast('No se pudo abrir la foto.', 'err'); }
+      };
+      const b = U.$('#imp-leer', box);
+      if (b) b.onclick = async () => {
+        const restore = U.busy(b, 'Leyendo el cuaderno… (puede tardar unos segundos)');
+        try {
+          const r = await API.call('inv.foto.leer', { imagen: foto });
+          if (!r.items.length) { restore(); U.$('#imp-err', box).textContent = r.nota || 'No se encontraron productos en la foto.'; return; }
+          filas = r.items.map((x) => Object.assign(x, { usar: true, nuevo: !x.existente }));
+          paso2(r.nota);
+        } catch (ex) { restore(); U.$('#imp-err', box).textContent = ex.message; }
+      };
+    };
+
+    const paso2 = (nota) => {
+      box.innerHTML = `
+        <div class="imp-top"><img src="${foto}" alt="" class="imp-mini">
+          <div><b>${filas.length} productos leídos</b><small>Revisa y corrige cada fila. Las marcadas con ⚠ no se leyeron bien.</small>
+          ${nota ? `<small>📝 ${U.esc(nota)}</small>` : ''}<button class="btn btn-ghost btn-sm" id="imp-otra">${U.icon('camera')} Otra foto</button></div></div>
+        <div class="field"><span>¿Qué es lo anotado?</span>
+          <div class="chips wrap" id="imp-modo"><button type="button" class="chip on" data-v="sumar">Mercadería que llegó (sumar al stock)</button>
+          <button type="button" class="chip" data-v="conteo">Conteo del stock (dejar el stock igual a lo anotado)</button></div></div>
+        <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:14px"><input type="checkbox" id="imp-precios" style="width:18px;height:18px"> Actualizar costo y precio de los productos que ya existen</label>
+        <div class="imp-list">${filas.map((x, i) => `
+          <div class="imp-row ${x.dudoso ? 'dudoso' : ''}" data-i="${i}">
+            <label class="imp-chk"><input type="checkbox" data-k="usar" ${x.usar ? 'checked' : ''}></label>
+            <div class="imp-main">
+              <input class="input imp-nom" data-k="nombre" value="${U.esc(x.nombre)}" aria-label="Nombre">
+              <div class="imp-est">${x.dudoso ? '<span class="badge bajo">⚠ Revisar</span> ' : ''}${x.existente
+                ? `<select class="input" data-k="nuevo"><option value="0" ${x.nuevo ? '' : 'selected'}>Ya existe: ${U.esc(x.existente.codigo)} · ${U.esc(x.existente.nombre)} (stock ${U.qty(x.existente.stock)})</option><option value="1" ${x.nuevo ? 'selected' : ''}>Crear como producto nuevo</option></select>`
+                : '<span class="badge blue">Nuevo producto</span>'}</div>
+              <div class="imp-grid">
+                <label><small>Cantidad</small><input class="input" data-k="cantidad" inputmode="decimal" value="${x.cantidad || ''}"></label>
+                <label><small>Unidad</small><select class="input" data-k="unidad">${UNIS.map(([v, l]) => `<option value="${v}" ${v === x.unidad ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+                <label><small>Costo $</small><input class="input" data-k="costo" inputmode="decimal" value="${x.costo || ''}"></label>
+                <label><small>Precio $</small><input class="input" data-k="precio" inputmode="decimal" value="${x.precio || ''}"></label>
+                <label class="imp-cat"><small>Categoría</small><select class="input" data-k="categoria">${CATS.map((c) => `<option ${c === x.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+              </div>
+            </div>
+          </div>`).join('')}</div>
+        <p class="form-error" id="imp-err" style="color:var(--bad)"></p>`;
+      let modo = 'sumar';
+      const contar = () => { const n = filas.filter((x) => x.usar).length; ok.innerHTML = `${U.icon('check')} Guardar ${n} producto${n === 1 ? '' : 's'}`; ok.disabled = !n; };
+      ok.classList.remove('hidden'); contar();
+      U.$('#imp-otra', box).onclick = () => { foto = ''; paso1(); };
+      U.$$('#imp-modo .chip', box).forEach((b) => b.onclick = () => { modo = b.dataset.v; U.$$('#imp-modo .chip', box).forEach((k) => k.classList.toggle('on', k === b)); });
+      U.$$('.imp-row', box).forEach((row) => {
+        const x = filas[+row.dataset.i];
+        U.$$('[data-k]', row).forEach((inp) => {
+          const k = inp.dataset.k;
+          const leer = () => {
+            if (k === 'usar') { x.usar = inp.checked; row.classList.toggle('off', !x.usar); contar(); }
+            else if (k === 'nuevo') x.nuevo = inp.value === '1';
+            else if (['cantidad', 'costo', 'precio'].includes(k)) x[k] = U.num(inp.value);
+            else x[k] = inp.value;
+          };
+          inp.addEventListener(inp.tagName === 'SELECT' || inp.type === 'checkbox' ? 'change' : 'input', leer);
+        });
+      });
+      ok.onclick = async () => {
+        const items = filas.filter((x) => x.usar).map((x) => ({
+          codigo: x.existente && !x.nuevo ? x.existente.codigo : '', nombre: String(x.nombre).trim(), categoria: x.categoria,
+          unidad: x.unidad, cantidad: U.num(x.cantidad), costo: U.num(x.costo), precio: U.num(x.precio), marca: x.marca || ''
+        }));
+        const err = U.$('#imp-err', box);
+        if (items.some((x) => !x.nombre)) { err.textContent = 'Hay filas sin nombre.'; return; }
+        const restore = U.busy(ok, 'Guardando…');
+        try {
+          const r = await API.call('inv.importar', { items, modo, precios: U.$('#imp-precios', box).checked });
+          st.productos = await API.call('productos.list');
+          pintarTodo();
+          if (r.errores.length) {
+            restore();
+            err.innerHTML = `Se guardaron ${r.creados + r.actualizados}, pero hubo problemas:<br>${r.errores.map(U.esc).join('<br>')}`;
+            return;
+          }
+          m.close();
+          U.toast(`Listo: ${r.creados} nuevos y ${r.actualizados} actualizados.`);
+        } catch (ex) { restore(); err.textContent = ex.message; }
+      };
+    };
+    paso1();
   }
 
   App.register('inventario', { render });
