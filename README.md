@@ -262,3 +262,17 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 - *Inventario → Desde foto*: se toma la foto de una página del cuaderno, Gemini la lee y arma una tabla (nombre, cantidad, unidad, costo, precio, categoría). Las filas dudosas salen en amarillo. **Nada se guarda hasta revisar y tocar Guardar.**
 - Si el producto ya existe se suma al stock (o, en modo *Conteo*, el stock queda igual a lo anotado); si no, se crea con código nuevo. Todo queda en Movimientos.
 - Activación (una vez): 1) en el editor de Apps Script ejecutar la función `autorizarIA` y aceptar el permiso; 2) en *Ajustes → Inventario desde foto* pegar la clave de Google AI Studio (`AIza…`). La clave se guarda en las propiedades privadas del script, no en la hoja ni en GitHub.
+
+### Fase 3: Compras, Gastos y Ganancia real
+- **Compras** (*Administración → Compras*): registrar compra con proveedor, varios productos, cantidad, costo unitario y foto de la factura (Drive `Facturas de compra/año/mes`). Al guardar sube el stock, actualiza el costo del producto y el precio de ese proveedor. Precio de venta con botones **+20 / +30 / +40 %** sobre el costo o manual; muestra costo, venta, ganancia por unidad, ganancia total y margen (ej. 10 lb a $6,00 vendidas a $8,50 → $2,50/lb = $25,00, 41,7 %). Historial con filtro por proveedor.
+- **Proveedores**: nombre, contacto, WhatsApp, notas y el precio de cada producto. **Comparar precios** marca el más barato y cuánto se ahorra.
+- **Gastos del local**: Luz, Alquiler, Empleados, Comida, Internet, Gasolina, Otro; monto, fecha, descripción, foto del comprobante y **repetir cada mes** (se crea solo cada mes). Los roles de pago y los gastos del técnico entran solos.
+- **Ganancia real**: Ventas + servicios técnicos − costo de lo vendido (y repuestos usados) − gastos = ganancia real; comparación con el mes anterior, últimos 6 meses, gastos por categoría y productos que más ganancia dejaron.
+
+### Atrasos, permisos y avisos (empleados)
+- **Tolerancia** de entrada (Ajustes, 5 min por defecto). Pasada la tolerancia se **descuenta el tiempo tarde** al valor de la hora normal (sueldo ÷ días × horas sin almuerzo, o el valor que ponga el dueño en la ficha).
+- **Falta**: día laborable ya pasado sin marca ni permiso → se descuenta el valor del día (sueldo ÷ días de trabajo).
+- En *Empleados → Semana* se toca un día para: **justificar atraso**, **cambiar la hora de entrada** de ese día o **dar permiso** (pagado o no). *Día especial para todos* aplica a todos (lluvia, feriado).
+- En la página de marcar el empleado tiene **Avisar atraso o falta** (motivo + foto opcional). Queda pendiente en *Empleados → Avisos* para aprobar o rechazar.
+- El rol de pago en PDF muestra la novedad de cada día y los descuentos.
+

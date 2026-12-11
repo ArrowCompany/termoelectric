@@ -38,11 +38,13 @@ const SCHEMA = {
 
   // ---- Fase 4: Empleados y marcas ----
   Empleados:       ['Id', 'Nombre', 'Cargo', 'WhatsApp', 'HoraEntrada', 'HoraSalida', 'SueldoSemanal',
-                    'ValorHoraExtra', 'PinHash', 'Activo'],
+                    'ValorHoraExtra', 'PinHash', 'Activo', 'DiasLaborables', 'ValorHora'],
+  Excepciones:     ['Id', 'Fecha', 'EmpleadoId', 'Empleado', 'Tipo', 'Hora', 'Pagado', 'Motivo', 'Estado', 'Origen',
+                    'Aviso', 'FotoId', 'FotoUrl', 'Creado', 'RevisadoPor'],
   Marcas:          ['Id', 'Fecha', 'EmpleadoId', 'Empleado', 'Tipo', 'Lat', 'Lng', 'PrecisionM', 'DistanciaM',
                     'FotoId', 'FotoUrl', 'Nota', 'Estado', 'RevisadoPor'],
   RolesPago:       ['Id', 'EmpleadoId', 'Empleado', 'SemanaInicio', 'SemanaFin', 'Sueldo', 'HorasExtra',
-                    'ValorHora', 'Total', 'PdfId', 'PdfUrl', 'Fecha'],
+                    'ValorHora', 'Total', 'PdfId', 'PdfUrl', 'Fecha', 'Descuentos'],
 
   // ---- Fase 5: Técnico ----
   ClientesTec:     ['Id', 'Nombre', 'WhatsApp', 'Direccion', 'Referencia', 'Lat', 'Lng', 'Notas', 'Creado'],
@@ -62,7 +64,7 @@ const COLUMNAS_TEXTO = {
   Productos: ['Codigo'], Movimientos: ['Codigo'], Alertas: ['Codigo'], VentaDetalle: ['Numero', 'Codigo'],
   Ventas: ['Numero', 'WhatsApp', 'CedulaRuc', 'NumTransferencia'], Abonos: ['Numero', 'NumTransferencia'], Clientes: ['WhatsApp', 'CedulaRuc'], Proveedores: ['WhatsApp'],
   ProveedorPrecios: ['Codigo'], Compras: ['Codigo'], Empleados: ['WhatsApp', 'HoraEntrada', 'HoraSalida'],
-  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Visitas: ['WhatsApp'], Equipos: ['BTU'], Usuarios: ['Usuario']
+  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Visitas: ['WhatsApp'], Equipos: ['BTU'], Usuarios: ['Usuario'], Excepciones: ['Fecha', 'Hora']
 };
 
 const CONFIG_INICIAL = [
@@ -79,7 +81,10 @@ const CONFIG_INICIAL = [
   ['LOCAL_LAT', -2.170998, 'Latitud del local (fase 4)'],
   ['LOCAL_LNG', -79.922359, 'Longitud del local (fase 4)'],
   ['RADIO_MARCA_M', 100, 'Distancia máxima permitida para marcar (m)'],
+  ['TOLERANCIA_MIN', 5, 'Minutos de tolerancia para la entrada (después se descuenta el tiempo tarde)'],
+  ['ALMUERZO_MIN', 60, 'Minutos de almuerzo (para calcular el valor de la hora normal)'],
   ['CORRELATIVO_VENTA', 0, 'Último número de nota de venta (no editar a mano)'],
+  ['CORRELATIVO_COMPRA', 0, 'Último número de compra (no editar a mano)'],
   ['CORRELATIVO_SERVICIO', 0, 'Último número de servicio técnico (no editar a mano)'],
   ['NOTA_PIE', 'Gracias por su preferencia. Revise su producto antes de salir del local.', 'Texto al pie de la nota de venta'],
   ['LOGO_ID', '', 'Logo de los PDF en Drive (se carga solo al entrar como admin)']
@@ -129,6 +134,7 @@ function setup() {
   if (ss.getSheetByName('Productos').getLastRow() < 2) cargarDatosDePrueba();
   if (ss.getSheetByName('Clientes').getLastRow() < 2) cargarClientesDePrueba();
   cargarDemoFase45();
+  cargarDemoFase3();
 
   Logger.log('✅ Setup listo. Usuarios: admin/1234, vendedor/1111, tecnico/2222 (cámbialos en Ajustes).');
   Logger.log('📁 Carpeta de Drive: ' + carpetaRaiz_().getUrl());
@@ -162,7 +168,7 @@ function desbloquearUsuarios() {
  * Versión del esquema de hojas. Al subirla, la próxima petición a la API crea
  * solas las hojas/columnas nuevas (no hace falta volver a ejecutar setup).
  */
-const ESQUEMA_VERSION = 6;
+const ESQUEMA_VERSION = 7;
 
 function asegurarEsquema_() {
   const props = PropertiesService.getScriptProperties();
@@ -172,6 +178,7 @@ function asegurarEsquema_() {
     sincronizarEsquema_(ss_());
     props.setProperty('ESQUEMA_V', String(ESQUEMA_VERSION));
     try { cargarDemoFase45(); } catch (e) { console.error('demo fase 4/5', e); }
+    try { cargarDemoFase3(); } catch (e) { console.error('demo fase 3', e); }
   });
 }
 
@@ -257,7 +264,7 @@ function cargarDemoFase45() {
                   ['E-DEMO2', 'María Salazar', 'Atención al cliente', '0982223344', 150, 4]];
     emps.forEach(function (e) {
       agregarFila_('Empleados', { Id: e[0], Nombre: e[1], Cargo: e[2], WhatsApp: e[3], HoraEntrada: '08:00', HoraSalida: '18:00',
-        SueldoSemanal: e[4], ValorHoraExtra: e[5], PinHash: hashPin_('1234'), Activo: true });
+        SueldoSemanal: e[4], ValorHoraExtra: e[5], PinHash: hashPin_('1234'), Activo: true, DiasLaborables: 5 });
     });
     // Semana pasada: lunes a viernes. Pedro llega tarde el martes y se queda 2 h extra el jueves y viernes.
     const lunesPasado = -((hoy.getDay() + 6) % 7) - 7;
@@ -327,4 +334,45 @@ function productosDePrueba_() {
     ['MIC-0001', 'Magnetrón de microondas', 'Microondas', 'LG 2M214', 'unidad', 2, 2, 28.00, 50.00, 'F2'],
     ['MIC-0002', 'Fusible cerámico 20 A', 'Microondas', '', 'unidad', 30, 10, 0.40, 1.50, 'F2']
   ];
+}
+
+/** Datos de ejemplo de la Fase 3 (solo si las hojas están vacías). */
+function cargarDemoFase3() {
+  const hoy = new Date();
+  const dia = function (n, h) { return new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + n, h || 10); };
+  if (hoja_('Proveedores').getLastRow() < 2) {
+    [['PR-DEMO1', 'Refrigeración del Pacífico', 'Luis Vera', '0991234001', 'Gases y repuestos de aire. Entrega en 24 h.'],
+     ['PR-DEMO2', 'Frío Total Distribuidora', 'Ana Cedeño', '0991234002', 'Mejor precio en cobre y capacitores.'],
+     ['PR-DEMO3', 'Repuestos Línea Blanca GYE', 'Carlos Mora', '0991234003', 'Lavadoras y refrigeradoras.']]
+      .forEach(function (p) { agregarFila_('Proveedores', { Id: p[0], Nombre: p[1], Contacto: p[2], WhatsApp: p[3], Notas: p[4], Activo: true }); });
+    [['PR-DEMO1', 'GAS-0001', 6.00], ['PR-DEMO2', 'GAS-0001', 5.75], ['PR-DEMO3', 'GAS-0001', 6.40],
+     ['PR-DEMO1', 'GAS-0002', 7.00], ['PR-DEMO2', 'GAS-0002', 7.30],
+     ['PR-DEMO1', 'AIR-0001', 6.80], ['PR-DEMO2', 'AIR-0001', 6.50],
+     ['PR-DEMO1', 'AIR-0006', 2.30], ['PR-DEMO2', 'AIR-0006', 2.10],
+     ['PR-DEMO3', 'REF-0004', 95.00], ['PR-DEMO1', 'REF-0004', 102.00],
+     ['PR-DEMO3', 'LAV-0001', 14.00], ['PR-DEMO3', 'LAV-0002', 16.00]]
+      .forEach(function (k) { if (buscarProducto_(k[1])) agregarFila_('ProveedorPrecios', { ProveedorId: k[0], Codigo: k[1], Precio: k[2], Actualizado: dia(-10) }); });
+  }
+  if (hoja_('Compras').getLastRow() < 2 && buscarProducto_('GAS-0001')) {
+    // Historial de ejemplo (el stock de los productos de ejemplo ya lo incluye)
+    [['C-DEMO1', -12, 'PR-DEMO2', 'Frío Total Distribuidora', [['GAS-0001', 'Gas refrigerante R410A', 10, 6.00, 8.50], ['AIR-0006', 'Tubo de cobre 1/4"', 20, 2.10, 3.50]]],
+     ['C-DEMO2', -4, 'PR-DEMO3', 'Repuestos Línea Blanca GYE', [['LAV-0001', 'Bomba de desagüe para lavadora', 4, 14.00, 25.00]]]]
+      .forEach(function (c) {
+        c[4].forEach(function (x) {
+          agregarFila_('Compras', { Id: c[0], Fecha: dia(c[1]), ProveedorId: c[2], Proveedor: c[3], Codigo: x[0], Producto: x[1], Cantidad: x[2],
+            CostoUnit: x[3], Total: redondear_(x[2] * x[3], 2), PrecioVenta: x[4], FacturaId: '', FacturaUrl: '', Usuario: 'Administrador' });
+        });
+      });
+  }
+  const manuales = leerTabla_('Gastos').filter(function (g) { return !g.Origen || g.Origen === 'Manual' || g.Origen === 'Recurrente'; });
+  if (!manuales.length) {
+    const ini = new Date(hoy.getFullYear(), hoy.getMonth(), 1, 10);
+    const enMes = function (d) { return new Date(ini.getFullYear(), ini.getMonth(), Math.min(d, hoy.getDate()), 10); };
+    [['Alquiler', 300, 'Alquiler del local', true, 1], ['Internet', 25, 'Plan de internet', true, 3],
+     ['Luz', 46.80, 'Planilla de luz', false, 5], ['Comida', 12.50, 'Almuerzo del equipo', false, 6]]
+      .forEach(function (g) {
+        agregarFila_('Gastos', { Id: id_('G'), Fecha: enMes(g[4]), Categoria: g[0], Monto: g[1], Descripcion: g[2], Recurrente: g[3],
+          Origen: 'Manual', Referencia: '', Usuario: 'Administrador' });
+      });
+  }
 }

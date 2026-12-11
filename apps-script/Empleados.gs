@@ -53,8 +53,20 @@ function empleadoPublico_(e) {
     Id: e.Id, Nombre: e.Nombre, Cargo: e.Cargo || '', WhatsApp: waLocal_(e.WhatsApp),
     HoraEntrada: horaTexto_(e.HoraEntrada) || '08:00', HoraSalida: horaTexto_(e.HoraSalida) || '18:00',
     SueldoSemanal: num_(e.SueldoSemanal), ValorHoraExtra: num_(e.ValorHoraExtra),
+    DiasLaborables: diasLab_(e.DiasLaborables), ValorHora: num_(e.ValorHora),
+    ValorHoraNormal: valorHoraNormal_(e),
     TienePin: !!e.PinHash, Activo: bool_(e.Activo, true)
   };
+}
+
+function diasLab_(v) { const n = Math.round(num_(v)); return n >= 1 && n <= 7 ? n : 6; }
+
+/** Valor de la hora normal: el que puso el dueño, o sueldo ÷ (días × horas del día sin almuerzo). */
+function valorHoraNormal_(e) {
+  if (num_(e.ValorHora) > 0) return num_(e.ValorHora);
+  const he = minutos_(e.HoraEntrada) || 480, hs = minutos_(e.HoraSalida) || 1080;
+  const horasDia = Math.max(1, (hs - he - num_(cfg_('ALMUERZO_MIN', 60))) / 60);
+  return redondear_(num_(e.SueldoSemanal) / (diasLab_(e.DiasLaborables) * horasDia), 2);
 }
 
 function empleadosList_() {
@@ -85,6 +97,7 @@ function empleadoSave_(d) {
     const datos = {
       Nombre: nombre, Cargo: String(d.Cargo || '').trim(), WhatsApp: wa,
       HoraEntrada: hhmm_(he), HoraSalida: hhmm_(hs), SueldoSemanal: sueldo, ValorHoraExtra: extra,
+      DiasLaborables: diasLab_(d.DiasLaborables), ValorHora: Math.max(0, redondear_(d.ValorHora, 2) || 0),
       Activo: d.Activo === undefined ? true : bool_(d.Activo, true)
     };
     if (pin) datos.PinHash = hashPin_(pin);
@@ -231,24 +244,64 @@ function marcaRevisar_(d, u) {
 
 /* ---------------- Tabla semanal y pago ---------------- */
 
-/** Calcula la semana de un empleado (las marcas rechazadas no cuentan). */
-function semanaEmpleado_(e, inicio, marcasTodas) {
+/**
+ * Semana de un empleado: horas, extra, atrasos (con tolerancia), faltas, permisos y descuentos.
+ * - Atraso: si entra después de la hora de entrada + tolerancia (TOLERANCIA_MIN, 5 min),
+ *   se descuenta el tiempo pasado de la tolerancia al valor de su hora normal.
+ * - Excepciones aprobadas (hoja Excepciones): Justificado (sin descuento), Horario (otra hora
+ *   de entrada ese día) y Permiso (pagado o no). EmpleadoId '*' = para todos.
+ * - Falta: día laborable ya pasado sin marca ni permiso → se descuenta el valor del día.
+ */
+function semanaEmpleado_(e, inicio, marcasTodas, excepciones) {
   const emp = empleadoPublico_(e);
   const he = minutos_(emp.HoraEntrada), hs = minutos_(emp.HoraSalida);
+  const tol = Math.max(0, num_(cfg_('TOLERANCIA_MIN', 5)));
+  const vh = emp.ValorHoraNormal, valorDia = emp.DiasLaborables ? redondear_(emp.SueldoSemanal / emp.DiasLaborables, 4) : 0;
+  const hoy = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const exs = (excepciones || leerTabla_('Excepciones')).filter(function (x) {
+    return x.Estado === 'Aprobada' && (x.EmpleadoId === e.Id || x.EmpleadoId === '*');
+  });
+  const propias = marcasTodas.filter(function (m) { return m.EmpleadoId === e.Id && m.Estado !== 'Rechazada'; });
+  const primera = propias.reduce(function (min, m) { const f = String(m.Fecha).slice(0, 10); return !min || f < min ? f : min; }, '');
   const dias = [];
-  let minTrab = 0, minExtra = 0, atrasos = 0, minAtraso = 0, sinSalida = 0;
+  let minTrab = 0, minExtra = 0, atrasos = 0, minAtraso = 0, minDesc = 0, sinSalida = 0, faltas = 0, permisos = 0, descFaltas = 0;
   for (let i = 0; i < 7; i++) {
     const dia = sumarDias_(inicio, i);
-    const ms = marcasTodas.filter(function (m) {
-      return m.EmpleadoId === e.Id && String(m.Fecha).slice(0, 10) === dia && m.Estado !== 'Rechazada';
-    }).sort(function (a, b) { return String(a.Fecha).localeCompare(String(b.Fecha)); });
+    const ms = propias.filter(function (m) { return String(m.Fecha).slice(0, 10) === dia; })
+      .sort(function (a, b) { return String(a.Fecha).localeCompare(String(b.Fecha)); });
     const ent = ms.filter(function (m) { return m.Tipo === 'Entrada'; })[0];
     const sal = ent ? ms.filter(function (m) { return m.Tipo === 'Salida' && String(m.Fecha) > String(ent.Fecha); }).pop() : null;
     const mEnt = ent ? minutos_(String(ent.Fecha).slice(11, 16)) : null;
     const mSal = sal ? minutos_(String(sal.Fecha).slice(11, 16)) : null;
-    const r = { dia: dia, nombre: DIAS_SEMANA[i], entrada: ent ? hhmm_(mEnt) : '', salida: sal ? hhmm_(mSal) : '',
-      horas: 0, extra: 0, atrasoMin: 0, sinSalida: !!ent && !sal, pendientes: ms.filter(function (m) { return (m.Estado || 'Pendiente') === 'Pendiente'; }).length };
-    if (ent && mEnt > he) { r.atrasoMin = mEnt - he; atrasos++; minAtraso += r.atrasoMin; }
+    // Excepción del día: la del empleado manda sobre la general ('*')
+    const delDia = exs.filter(function (x) { return fechaCelda_(x.Fecha) === dia; })
+      .sort(function (a, b) { return (a.EmpleadoId === '*') - (b.EmpleadoId === '*'); });
+    const ex = delDia[0] || null;
+    const entradaDia = ex && ex.Tipo === 'Horario' && minutos_(ex.Hora) !== null ? minutos_(ex.Hora) : he;
+    const laborable = i < emp.DiasLaborables;
+    const r = { dia: dia, nombre: DIAS_SEMANA[i], laborable: laborable, entrada: ent ? hhmm_(mEnt) : '', salida: sal ? hhmm_(mSal) : '',
+      horaEntrada: hhmm_(entradaDia), horas: 0, extra: 0, atrasoMin: 0, atrasoDesc: 0, falta: false, descuento: 0,
+      sinSalida: !!ent && !sal, pendientes: ms.filter(function (m) { return (m.Estado || 'Pendiente') === 'Pendiente'; }).length,
+      excepcion: ex ? { id: ex.Id, tipo: ex.Tipo, motivo: ex.Motivo || '', hora: ex.Tipo === 'Horario' ? hhmm_(entradaDia) : '',
+        pagado: bool_(ex.Pagado, false), todos: ex.EmpleadoId === '*' } : null };
+    if (ent && mEnt > entradaDia) {
+      r.atrasoMin = mEnt - entradaDia;
+      if (r.atrasoMin > tol) {
+        atrasos++; minAtraso += r.atrasoMin;
+        if (!(ex && (ex.Tipo === 'Justificado' || ex.Tipo === 'Permiso'))) {
+          r.atrasoDesc = r.atrasoMin - tol; minDesc += r.atrasoDesc;
+          r.descuento = redondear_(r.atrasoDesc / 60 * vh, 2);
+        }
+      } else r.atrasoMin = 0; // dentro de la tolerancia: no es atraso
+    }
+    if (!ent) {
+      if (ex && ex.Tipo === 'Permiso') {
+        permisos++;
+        if (!bool_(ex.Pagado, false)) { r.descuento = redondear_(valorDia, 2); descFaltas += valorDia; }
+      } else if (laborable && dia < hoy && primera && dia >= primera) {
+        r.falta = true; faltas++; r.descuento = redondear_(valorDia, 2); descFaltas += valorDia;
+      }
+    }
     if (ent && sal) {
       const trab = Math.max(0, mSal - mEnt);
       const ext = Math.max(0, mSal - hs);
@@ -260,11 +313,16 @@ function semanaEmpleado_(e, inicio, marcasTodas) {
   }
   const horasExtra = redondear_(minExtra / 60, 2);
   const valorExtra = redondear_(horasExtra * emp.ValorHoraExtra, 2);
+  const descAtrasos = redondear_(minDesc / 60 * vh, 2);
+  descFaltas = redondear_(descFaltas, 2);
+  const descuentos = redondear_(descAtrasos + descFaltas, 2);
   return {
-    empleado: emp, inicio: inicio, fin: sumarDias_(inicio, 6), dias: dias,
-    horasTrabajadas: redondear_(minTrab / 60, 2), horasExtra: horasExtra, atrasos: atrasos, minAtraso: minAtraso, sinSalida: sinSalida,
-    sueldo: emp.SueldoSemanal, valorHora: emp.ValorHoraExtra, valorExtra: valorExtra,
-    total: redondear_(emp.SueldoSemanal + valorExtra, 2)
+    empleado: emp, inicio: inicio, fin: sumarDias_(inicio, 6), dias: dias, tolerancia: tol,
+    horasTrabajadas: redondear_(minTrab / 60, 2), horasExtra: horasExtra, atrasos: atrasos, minAtraso: minAtraso,
+    minDescontados: minDesc, sinSalida: sinSalida, faltas: faltas, permisos: permisos,
+    sueldo: emp.SueldoSemanal, valorHora: emp.ValorHoraExtra, valorExtra: valorExtra, valorHoraNormal: vh, valorDia: redondear_(valorDia, 2),
+    descAtrasos: descAtrasos, descFaltas: descFaltas, descuentos: descuentos,
+    total: Math.max(0, redondear_(emp.SueldoSemanal + valorExtra - descuentos, 2))
   };
 }
 
@@ -273,16 +331,19 @@ function empleadosSemana_(d) {
   const inicio = lunes_(d.inicio);
   const marcas = leerTabla_('Marcas');
   const roles = leerTabla_('RolesPago');
+  const excepciones = leerTabla_('Excepciones');
   const lista = leerTabla_('Empleados').filter(function (e) { return bool_(e.Activo, true); })
     .sort(function (a, b) { return String(a.Nombre).localeCompare(String(b.Nombre), 'es'); })
     .map(function (e) {
-      const s = semanaEmpleado_(e, inicio, marcas);
+      const s = semanaEmpleado_(e, inicio, marcas, excepciones);
       const rol = roles.filter(function (r) { return r.EmpleadoId === e.Id && String(r.SemanaInicio).slice(0, 10) === inicio; })[0];
       s.rol = rol ? { Id: rol.Id, Total: num_(rol.Total), PdfUrl: rol.PdfUrl || '', Fecha: rol.Fecha } : null;
       return s;
     });
   return { inicio: inicio, fin: sumarDias_(inicio, 6), empleados: lista,
-    totalPagar: redondear_(lista.reduce(function (t, s) { return t + s.total; }, 0), 2) };
+    totalPagar: redondear_(lista.reduce(function (t, s) { return t + s.total; }, 0), 2),
+    tolerancia: Math.max(0, num_(cfg_('TOLERANCIA_MIN', 5))),
+    pendientesAvisos: excepciones.filter(function (x) { return x.Estado === 'Pendiente'; }).length };
 }
 
 /**
@@ -305,7 +366,7 @@ function rolGenerar_(d, u) {
     const previo = leerTabla_('RolesPago').filter(function (r) { return r.EmpleadoId === e.Id && String(r.SemanaInicio).slice(0, 10) === inicio; })[0];
     const fila = {
       EmpleadoId: e.Id, Empleado: e.Nombre, SemanaInicio: s.inicio, SemanaFin: s.fin, Sueldo: s.sueldo,
-      HorasExtra: s.horasExtra, ValorHora: s.valorHora, Total: s.total, PdfId: f.id, PdfUrl: f.url, Fecha: ahora
+      HorasExtra: s.horasExtra, ValorHora: s.valorHora, Descuentos: s.descuentos, Total: s.total, PdfId: f.id, PdfUrl: f.url, Fecha: ahora
     };
     let id;
     if (previo) { id = previo.Id; actualizarFila_('RolesPago', previo._row, fila); }
@@ -331,10 +392,13 @@ function rolGenerar_(d, u) {
 function rolPagoHtml_(s, u) {
   const e = s.empleado, C = PDF_COL;
   const filas = s.dias.map(function (r) {
-    const amarillo = r.atrasoMin > 0 ? { bg: '#fff4c2', html: r.entrada, estilo: 'font-weight:bold' } : r.entrada || '—';
+    const amarillo = r.atrasoMin > 0 ? { bg: '#fff4c2', html: r.entrada, estilo: 'font-weight:bold' } : r.entrada || (r.falta ? { html: 'FALTA', estilo: 'color:' + C.ROJO + ';font-weight:bold' } : '—');
+    let nota = '—';
+    if (r.excepcion) nota = { html: esc_(r.excepcion.tipo === 'Horario' ? 'Entrada ' + r.excepcion.hora : r.excepcion.tipo === 'Permiso' ? 'Permiso' + (r.excepcion.pagado ? ' pagado' : '') : 'Justificado') + ': ' + esc_(r.excepcion.motivo), estilo: 'font-size:9px' };
+    else if (r.atrasoMin) nota = { html: r.atrasoMin + ' min tarde', estilo: 'color:#a16207;font-weight:bold' };
     return [r.nombre + ' ' + fechaTxt_(r.dia).slice(0, 5), amarillo, r.salida || (r.sinSalida ? { html: 'Sin salida', estilo: 'color:' + C.ROJO } : '—'),
-      r.horas ? horasHM_(r.horas) : '—', r.extra ? horasHM_(r.extra) : '—',
-      r.atrasoMin ? { html: r.atrasoMin + ' min', estilo: 'color:#a16207;font-weight:bold' } : '—'];
+      r.horas ? horasHM_(r.horas) : '—', r.extra ? horasHM_(r.extra) : '—', nota,
+      r.descuento ? { html: '-' + dinero_(r.descuento), estilo: 'color:' + C.ROJO } : '—'];
   });
   const cuerpo =
     pdfFranja_('DATOS DEL EMPLEADO') +
@@ -342,13 +406,14 @@ function rolPagoHtml_(s, u) {
       pdfFila_('Horario', esc_(e.HoraEntrada + ' a ' + e.HoraSalida)) + pdfFila_('WhatsApp', esc_(e.WhatsApp || '—'))) +
     pdfFranja_('ASISTENCIA · SEMANA DEL ' + fechaTxt_(s.inicio) + ' AL ' + fechaTxt_(s.fin)) +
     pdfTabla_([{ t: 'DÍA' }, { t: 'ENTRADA', a: 'center', w: '70px' }, { t: 'SALIDA', a: 'center', w: '70px' },
-      { t: 'HORAS', a: 'right', w: '60px' }, { t: 'EXTRA', a: 'right', w: '60px' }, { t: 'ATRASO', a: 'right', w: '70px' }], filas) +
-    '<div style="font-size:9.5px;color:' + C.GRIS + ';margin-top:4px">En amarillo: llegadas después de las ' + esc_(e.HoraEntrada) + '. Horas extra = tiempo después de las ' + esc_(e.HoraSalida) + '.</div>' +
+      { t: 'HORAS', a: 'right', w: '55px' }, { t: 'EXTRA', a: 'right', w: '55px' }, { t: 'NOVEDAD' }, { t: 'DESC.', a: 'right', w: '55px' }], filas) +
+    '<div style="font-size:9.5px;color:' + C.GRIS + ';margin-top:4px">En amarillo: llegadas después de las ' + esc_(e.HoraEntrada) + ' + ' + s.tolerancia + ' min de tolerancia (se descuenta el tiempo pasado de la tolerancia a ' + dinero_(s.valorHoraNormal) + ' la hora). Horas extra = tiempo después de las ' + esc_(e.HoraSalida) + '.</div>' +
     pdfFranja_('CÁLCULO DEL PAGO') +
     pdfDatos_(pdfFila_('Horas trabajadas', horasHM_(s.horasTrabajadas)) +
-      pdfFila_('Atrasos', s.atrasos ? s.atrasos + ' (' + s.minAtraso + ' min en total)' : 'Ninguno') +
       pdfFila_('Sueldo semanal', dinero_(s.sueldo)) +
-      pdfFila_('Horas extra', cantidad_(s.horasExtra) + ' h × ' + dinero_(s.valorHora) + ' = <b>' + dinero_(s.valorExtra) + '</b>')) +
+      pdfFila_('Horas extra', '+ ' + cantidad_(s.horasExtra) + ' h × ' + dinero_(s.valorHora) + ' = <b>' + dinero_(s.valorExtra) + '</b>') +
+      pdfFila_('Atrasos', s.minDescontados ? '- ' + s.minDescontados + ' min × ' + dinero_(s.valorHoraNormal) + '/h = <b>' + dinero_(s.descAtrasos) + '</b>' : (s.atrasos ? 'Justificados' : 'Ninguno')) +
+      pdfFila_('Faltas / permisos sin pago', s.descFaltas ? '- <b>' + dinero_(s.descFaltas) + '</b> (' + dinero_(s.valorDia) + ' por día)' : 'Ninguna')) +
     pdfTotal_('TOTAL A PAGAR', dinero_(s.total)) +
     '<table width="100%" style="width:100%;margin-top:48px"><tr>' +
       '<td style="width:45%;text-align:center;border-top:1px solid #444;font-size:10px;padding-top:4px">Recibí conforme<br>' + esc_(e.Nombre) + '</td>' +
@@ -356,4 +421,135 @@ function rolPagoHtml_(s, u) {
       '<td style="width:45%;text-align:center;border-top:1px solid #444;font-size:10px;padding-top:4px">Entregado por<br>' + esc_(u ? u.nombre : '') + '</td>' +
     '</tr></table>';
   return pdfDocumento_('ROL DE PAGO', 'Semana ' + fechaTxt_(s.inicio).slice(0, 5), 'Emitido ' + fechaTxt_(ahoraIso_(), true), cuerpo);
+}
+
+/* ---------------- Excepciones: justificar atrasos, horario especial, permisos ---------------- */
+
+const TIPOS_EXCEPCION = ['Justificado', 'Horario', 'Permiso'];
+
+function excepcionPublica_(x) {
+  return { Id: x.Id, Fecha: fechaCelda_(x.Fecha), EmpleadoId: x.EmpleadoId, Empleado: x.EmpleadoId === '*' ? 'Todos' : x.Empleado,
+    Tipo: x.Tipo, Hora: horaTexto_(x.Hora), Pagado: bool_(x.Pagado, false), Motivo: x.Motivo || '', Estado: x.Estado,
+    Origen: x.Origen || 'Admin', Aviso: x.Aviso || '', FotoId: x.FotoId || '', FotoUrl: x.FotoUrl || '',
+    Creado: x.Creado instanceof Date ? fechaIso_(x.Creado) : String(x.Creado || ''), RevisadoPor: x.RevisadoPor || '' };
+}
+
+function fechaValida_(f) {
+  const s = String(f || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error('Elige la fecha.');
+  return s;
+}
+
+/** d = { estado?: 'Pendiente'|'Aprobada'|'Rechazada', desde? } */
+function excepcionesList_(d) {
+  const desde = d && d.desde ? String(d.desde).slice(0, 10) : '';
+  const todas = leerTabla_('Excepciones');
+  const items = todas.filter(function (x) {
+    return (!d || !d.estado || x.Estado === d.estado) && (!desde || fechaCelda_(x.Fecha) >= desde);
+  }).map(excepcionPublica_).sort(function (a, b) { return b.Fecha.localeCompare(a.Fecha) || b.Creado.localeCompare(a.Creado); });
+  return { items: items.slice(0, 200), pendientes: todas.filter(function (x) { return x.Estado === 'Pendiente'; }).length };
+}
+
+/**
+ * El dueño crea o cambia una excepción (queda aprobada).
+ * d = { Id?, fecha, empleadoId ('*' = todos), tipo, hora (Horario), pagado (Permiso), motivo }
+ */
+function excepcionSave_(d, u) {
+  const fecha = fechaValida_(d.fecha);
+  const tipo = TIPOS_EXCEPCION.indexOf(d.tipo) >= 0 ? d.tipo : null;
+  if (!tipo) throw new Error('Elige el tipo de excepción.');
+  const motivo = String(d.motivo || '').trim().slice(0, 200);
+  if (motivo.length < 2) throw new Error('Escribe el motivo (ej. "Lluvia fuerte").');
+  let hora = '';
+  if (tipo === 'Horario') {
+    const m = minutos_(d.hora);
+    if (m === null) throw new Error('Escribe la hora de entrada de ese día.');
+    hora = "'" + hhmm_(m);
+  }
+  return conLock_(function () {
+    let emp = null;
+    if (d.empleadoId !== '*') {
+      emp = leerTabla_('Empleados').filter(function (e) { return e.Id === d.empleadoId; })[0];
+      if (!emp) throw new Error('Empleado no encontrado.');
+    }
+    const empId = emp ? emp.Id : '*';
+    const datos = { Fecha: "'" + fecha, EmpleadoId: empId, Empleado: emp ? emp.Nombre : 'Todos', Tipo: tipo, Hora: hora,
+      Pagado: tipo === 'Permiso' && !!d.pagado, Motivo: motivo, Estado: 'Aprobada', RevisadoPor: u.nombre };
+    const todas = leerTabla_('Excepciones');
+    // Una sola excepción aprobada por empleado y día: si ya hay una, se reemplaza
+    const previa = d.Id ? todas.filter(function (x) { return x.Id === d.Id; })[0]
+      : todas.filter(function (x) { return x.EmpleadoId === empId && fechaCelda_(x.Fecha) === fecha && x.Estado === 'Aprobada'; })[0];
+    if (d.Id && !previa) throw new Error('Excepción no encontrada.');
+    if (previa) { actualizarFila_('Excepciones', previa._row, datos); return excepcionPublica_(Object.assign({}, previa, datos)); }
+    datos.Id = id_('EX'); datos.Origen = 'Admin'; datos.Creado = new Date();
+    agregarFila_('Excepciones', datos);
+    return excepcionPublica_(datos);
+  });
+}
+
+/** Aprobar o rechazar un aviso del empleado. d = { id, estado, tipo?, pagado?, hora? } */
+function excepcionRevisar_(d, u) {
+  const estado = ['Aprobada', 'Rechazada', 'Pendiente'].indexOf(d.estado) >= 0 ? d.estado : null;
+  if (!estado) throw new Error('Estado no válido.');
+  return conLock_(function () {
+    const x = leerTabla_('Excepciones').filter(function (k) { return k.Id === d.id; })[0];
+    if (!x) throw new Error('Aviso no encontrado.');
+    const cambios = { Estado: estado, RevisadoPor: u.nombre };
+    if (TIPOS_EXCEPCION.indexOf(d.tipo) >= 0) cambios.Tipo = d.tipo;
+    const tipo = cambios.Tipo || x.Tipo;
+    if (tipo === 'Permiso') cambios.Pagado = !!d.pagado;
+    if (tipo === 'Horario') {
+      const m = minutos_(d.hora || x.Hora);
+      if (m === null) throw new Error('Escribe la hora de entrada de ese día.');
+      cambios.Hora = "'" + hhmm_(m);
+    }
+    if (estado === 'Aprobada') {
+      // Si ya había otra aprobada para ese empleado y día, esta la reemplaza
+      leerTabla_('Excepciones').filter(function (k) {
+        return k.Id !== x.Id && k.EmpleadoId === x.EmpleadoId && fechaCelda_(k.Fecha) === fechaCelda_(x.Fecha) && k.Estado === 'Aprobada';
+      }).forEach(function (k) { actualizarFila_('Excepciones', k._row, { Estado: 'Rechazada', RevisadoPor: u.nombre + ' (reemplazada)' }); });
+    }
+    actualizarFila_('Excepciones', x._row, cambios);
+    return excepcionPublica_(Object.assign({}, x, cambios));
+  });
+}
+
+function excepcionBorrar_(d) {
+  return conLock_(function () {
+    const x = leerTabla_('Excepciones').filter(function (k) { return k.Id === d.id; })[0];
+    if (!x) throw new Error('Excepción no encontrada.');
+    hoja_('Excepciones').deleteRow(x._row);
+    return { ok: true };
+  });
+}
+
+/**
+ * Página de marcar: el empleado avisa que llegará tarde o que no puede ir (queda Pendiente).
+ * d = { empleadoId, pin, tipo: 'tarde'|'falta', fecha, motivo, foto? }
+ */
+function marcaAviso_(d) {
+  const e = empleadoConPin_(d.empleadoId, d.pin);
+  const tarde = d.tipo === 'tarde';
+  if (!tarde && d.tipo !== 'falta') throw new Error('Elige si llegarás tarde o si no puedes ir.');
+  const hoy = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const fecha = fechaValida_(d.fecha || hoy);
+  if (fecha < sumarDias_(hoy, -1) || fecha > sumarDias_(hoy, 14)) throw new Error('La fecha del aviso debe ser de ayer a 2 semanas adelante.');
+  const motivo = String(d.motivo || '').trim().slice(0, 300);
+  if (motivo.length < 3) throw new Error('Escribe el motivo (ej. "Está lloviendo fuerte").');
+  let foto = null;
+  if (d.foto) {
+    if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(d.foto))) throw new Error('Foto no válida.');
+    foto = guardarBase64_(d.foto, ['Avisos de empleados'], e.Nombre + '_' + fecha + '_' + Date.now() + '.jpg');
+  }
+  return conLock_(function () {
+    const datos = { Fecha: "'" + fecha, EmpleadoId: e.Id, Empleado: e.Nombre, Tipo: tarde ? 'Justificado' : 'Permiso', Hora: '',
+      Pagado: false, Motivo: motivo, Estado: 'Pendiente', Origen: 'Empleado', Aviso: tarde ? 'Llegaré tarde' : 'No puedo ir',
+      FotoId: foto ? foto.id : '', FotoUrl: foto ? foto.url : '', RevisadoPor: '' };
+    const previa = leerTabla_('Excepciones').filter(function (x) {
+      return x.EmpleadoId === e.Id && fechaCelda_(x.Fecha) === fecha && x.Estado === 'Pendiente' && x.Origen === 'Empleado';
+    })[0];
+    if (previa) actualizarFila_('Excepciones', previa._row, datos);
+    else { datos.Id = id_('EX'); datos.Creado = new Date(); agregarFila_('Excepciones', datos); }
+    return { ok: true, empleado: e.Nombre, fecha: fecha, aviso: datos.Aviso };
+  });
 }

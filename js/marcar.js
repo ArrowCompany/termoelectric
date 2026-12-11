@@ -90,6 +90,7 @@
       <div class="card">
         <div class="mk-hi">Hola, <b>${U.esc(s.emp.Nombre.split(' ')[0])}</b>
           ${s.ultima ? `<small>Tu última marca de hoy: ${U.esc(s.ultima.tipo)} a las ${U.esc(s.ultima.hora)}</small>` : '<small>Aún no has marcado hoy.</small>'}</div>
+        <button type="button" class="mk-aviso-btn" id="mk-aviso">${U.icon('bell')}<span><b>Avisar atraso o falta</b><small>¿Llegarás tarde o no puedes venir? Avísale al dueño aquí</small></span></button>
         <div class="mk-tipos">
           <button type="button" data-t="Entrada" class="in ${s.tipo === 'Entrada' ? 'on' : ''}">${U.icon('in')}ENTRADA</button>
           <button type="button" data-t="Salida" class="out ${s.tipo === 'Salida' ? 'on' : ''}">${U.icon('out')}SALIDA</button>
@@ -118,8 +119,64 @@
     document.getElementById('mk-snap').onclick = tomarFoto;
     document.getElementById('mk-retake').onclick = () => { s.foto = ''; mostrarVideo(true); };
     document.getElementById('mk-ok').onclick = registrar;
+    document.getElementById('mk-aviso').onclick = pasoAviso;
     iniciarCamara();
     iniciarGps();
+  }
+
+  /* ---------- Avisar atraso o falta (queda pendiente para el dueño) ---------- */
+  function pasoAviso() {
+    pararCamara();
+    const iso = (n) => { const d = new Date(Date.now() + s.offset); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const v = { tipo: 'tarde', fecha: iso(0), motivo: '', foto: '' };
+    const pintar = () => {
+      root.innerHTML = `
+        <button class="mk-back" id="mk-back">‹ Volver a marcar</button>
+        <div class="card">
+          <h2 style="margin:0 0 4px">Avisar al dueño</h2>
+          <p class="muted" style="margin:0 0 14px">Tu aviso queda pendiente hasta que el dueño lo apruebe.</p>
+          <div class="mk-tipos">
+            <button type="button" data-t="tarde" class="in ${v.tipo === 'tarde' ? 'on' : ''}">${U.icon('clock')}LLEGARÉ TARDE</button>
+            <button type="button" data-t="falta" class="out ${v.tipo === 'falta' ? 'on' : ''}">${U.icon('close')}NO PUEDO IR</button>
+          </div>
+          <div class="field" style="margin-top:12px"><span>¿Qué día?</span>
+            <div class="seg" id="av-dia"><button type="button" data-f="${iso(0)}" class="${v.fecha === iso(0) ? 'on' : ''}">Hoy</button>
+              <button type="button" data-f="${iso(1)}" class="${v.fecha === iso(1) ? 'on' : ''}">Mañana</button>
+              <input type="date" id="av-fecha" value="${v.fecha}" min="${iso(-1)}" max="${iso(14)}" aria-label="Otra fecha"></div></div>
+          <label class="field"><span>Motivo</span><textarea id="av-mot" maxlength="300" placeholder="Ej.: Amaneció lloviendo fuerte / Estoy enfermo / Cita médica">${U.esc(v.motivo)}</textarea></label>
+          <label class="btn btn-ghost btn-block" style="cursor:pointer">${U.icon('camera')} ${v.foto ? 'Cambiar foto' : 'Adjuntar foto (opcional)'}
+            <input type="file" accept="image/*" id="av-foto" hidden></label>
+          ${v.foto ? `<img src="${v.foto}" alt="" style="max-width:100%;max-height:200px;display:block;margin:10px auto;border-radius:10px">` : ''}
+          <p class="form-error" id="mk-err" style="color:var(--bad)"></p>
+          <button type="button" class="btn btn-gold btn-lg btn-block" id="av-ok">${U.icon('check')} Enviar aviso</button>
+        </div>`;
+      const leer = () => { v.motivo = document.getElementById('av-mot').value; v.fecha = document.getElementById('av-fecha').value || v.fecha; };
+      document.getElementById('mk-back').onclick = pasoMarcar;
+      root.querySelectorAll('.mk-tipos button').forEach((b) => b.onclick = () => { leer(); v.tipo = b.dataset.t; pintar(); });
+      root.querySelectorAll('#av-dia button').forEach((b) => b.onclick = () => { leer(); v.fecha = b.dataset.f; pintar(); });
+      document.getElementById('av-fecha').onchange = () => { leer(); pintar(); };
+      document.getElementById('av-foto').onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        leer();
+        try { v.foto = await U.comprimirImagen(f, 1000, 0.75); } catch (x) { U.toast('No se pudo abrir la foto.', 'err'); }
+        pintar();
+      };
+      document.getElementById('av-ok').onclick = async (e) => {
+        leer();
+        const err = document.getElementById('mk-err');
+        if (v.motivo.trim().length < 3) { err.textContent = 'Escribe el motivo.'; return; }
+        const restore = U.busy(e.currentTarget, 'Enviando…');
+        try {
+          const r = await API.call('marca.aviso', { empleadoId: s.emp.Id, pin: s.pin, tipo: v.tipo, fecha: v.fecha, motivo: v.motivo, foto: v.foto });
+          root.innerHTML = `<div class="card mk-ok"><div class="exito-ic">${U.icon('check')}</div>
+            <h2>Aviso enviado</h2><p><b>${U.esc(r.aviso)}</b> · ${U.fecha(r.fecha + 'T12:00')}</p>
+            <p class="muted">El dueño lo revisará. Si llegas, igual marca tu ENTRADA con foto.</p>
+            <button class="btn btn-primary btn-block" id="mk-fin">Listo</button></div>`;
+          document.getElementById('mk-fin').onclick = () => { s.emp = null; pasoNombre(); };
+        } catch (x) { restore(); err.textContent = x.message; }
+      };
+    };
+    pintar();
   }
 
   async function iniciarCamara() {

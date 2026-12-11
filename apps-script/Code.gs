@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '5.2.0-importar-foto';
+const APP_VERSION = '6.0.0-fase3';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -83,11 +83,28 @@ function rutas_() {
     'marcas.list':      { fn: marcasList_, roles: ['admin'] },
     'marcas.revisar':   { fn: marcaRevisar_, roles: ['admin'] },
     'roles.generar':    { fn: rolGenerar_, roles: ['admin'] },
+    // Fase 3: compras, gastos y ganancia
+    'proveedores.list': { fn: proveedoresList_, roles: ['admin'] },
+    'proveedores.save': { fn: proveedorSave_, roles: ['admin'] },
+    'proveedor.precio': { fn: proveedorPrecio_, roles: ['admin'] },
+    'comparativa':      { fn: comparativa_, roles: ['admin'] },
+    'compras.list':     { fn: comprasList_, roles: ['admin'] },
+    'compras.get':      { fn: compraGet_, roles: ['admin'] },
+    'compras.registrar':{ fn: compraRegistrar_, roles: ['admin'] },
+    'gastos.list':      { fn: gastosList_, roles: ['admin'] },
+    'gastos.save':      { fn: gastoSave_, roles: ['admin'] },
+    'gastos.borrar':    { fn: gastoBorrar_, roles: ['admin'] },
+    'resumen.mes':      { fn: resumenMes_, roles: ['admin'] },
+    'excepciones.list': { fn: excepcionesList_, roles: ['admin'] },
+    'excepcion.save':   { fn: excepcionSave_, roles: ['admin'] },
+    'excepcion.revisar':{ fn: excepcionRevisar_, roles: ['admin'] },
+    'excepcion.borrar': { fn: excepcionBorrar_, roles: ['admin'] },
 
     // Página /empleados/ (pública: valida el PIN del empleado en cada llamada)
     'marca.empleados':  { fn: marcaEmpleados_, publico: true },
     'marca.estado':     { fn: marcaEstado_, publico: true },
     'marca.registrar':  { fn: marcaRegistrar_, publico: true },
+    'marca.aviso':      { fn: marcaAviso_, publico: true },
 
     // App del técnico (fase 5)
     'tec.catalogos':    { fn: tecCatalogos_, roles: ['admin', 'tecnico'] },
