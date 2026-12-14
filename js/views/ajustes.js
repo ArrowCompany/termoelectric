@@ -108,6 +108,7 @@
       <div class="grid3">${f('LOCAL_LAT', 'Latitud', 'inputmode="decimal"')}${f('LOCAL_LNG', 'Longitud', 'inputmode="decimal"')}${f('RADIO_MARCA_M', 'Radio (m)', 'inputmode="numeric"')}</div>
       <button type="button" class="btn btn-ghost btn-sm" id="aj-gps" style="margin-bottom:14px">${U.icon('pin')} Usar mi ubicación actual</button>
       <div class="grid2">${f('TOLERANCIA_MIN', 'Tolerancia de entrada (min) <em>(después se descuenta el tiempo tarde)</em>', 'inputmode="numeric"')}${f('ALMUERZO_MIN', 'Almuerzo (min) <em>(para el valor de la hora)</em>', 'inputmode="numeric"')}</div>
+      <div class="grid2">${f('DIEZMO_PCT', 'Diezmo (%) <em>(sobre todos los ingresos del mes: local + técnico)</em>', 'inputmode="decimal"')}</div>
       <button type="submit" class="btn btn-primary btn-block">Guardar ajustes</button>
     </form>`;
     const form = U.$('#aj-form', el);

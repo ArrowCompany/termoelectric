@@ -328,7 +328,16 @@ function resumenMes_(d) {
       p.cantidad += num_(x.Cantidad); p.venta += num_(x.Total); p.ganancia += num_(x.Total) - num_(x.Costo) * num_(x.Cantidad);
     });
     const r2 = function (v) { return redondear_(v, 2); };
+    // Diezmo: porcentaje de TODO lo que entró en el mes (local + técnico); lo entregado se lleva aparte
+    const pct = diezmoPct_();
+    const diezmo = r2(ingresos * pct / 100);
+    const entregas = leerTabla_('Diezmos').filter(function (x) { return String(x.Mes).replace(/^'/, '') === m; });
+    const entregado = r2(entregas.reduce(function (t, x) { return t + num_(x.Monto); }, 0));
     return {
+      diezmo: { pct: pct, base: r2(ingresos), monto: diezmo, entregado: entregado, pendiente: r2(Math.max(0, diezmo - entregado)),
+        quedaDespues: r2(real - diezmo),
+        entregas: entregas.map(function (x) { return { Id: x.Id, Fecha: fechaCelda_(x.Fecha), Monto: num_(x.Monto), Nota: x.Nota || '', Usuario: x.Usuario || '' }; })
+          .sort(function (a, b) { return String(b.Fecha).localeCompare(String(a.Fecha)); }) },
       mes: m, notas: ventas.length, servicios: visitas.length,
       ventas: r2(totalVentas), costoVentas: r2(costoVentas), totalServicios: r2(totalServicios), costoRepuestos: r2(costoRep), otrosIngresosTec: r2(otrosTec),
       ingresos: r2(ingresos), costo: r2(costo), gananciaBruta: r2(bruta), gastos: r2(totalGastos), gananciaReal: r2(real),
@@ -345,8 +354,40 @@ function resumenMes_(d) {
   for (let i = 5; i >= 0; i--) {
     const m = mesSumar_(mes, -i);
     const c = i === 0 ? actual : i === 1 ? actual.anterior : calc(m);
-    actual.historial.push({ mes: m, ingresos: c.ingresos, gastos: r2_(c.gastos + c.costo), gananciaReal: c.gananciaReal });
+    actual.historial.push({ mes: m, ingresos: c.ingresos, gastos: r2_(c.gastos + c.costo), gananciaReal: c.gananciaReal, diezmo: c.diezmo.monto, diezmoEntregado: c.diezmo.entregado });
   }
   return actual;
 }
 function r2_(v) { return redondear_(v, 2); }
+
+/* ---------------- Diezmo ---------------- */
+
+function diezmoPct_() {
+  const v = Number(String(cfg_('DIEZMO_PCT', 10)).replace(',', '.'));
+  return isFinite(v) && v >= 0 && v <= 100 ? v : 10;
+}
+
+/** d = { mes: 'yyyy-MM', monto, fecha?: 'yyyy-MM-dd', nota? } — registra un diezmo entregado. */
+function diezmoRegistrar_(d, u) {
+  const mes = mesValido_(d && d.mes);
+  if (mes > mesActual_()) throw new Error('No se puede registrar el diezmo de un mes futuro.');
+  const monto = redondear_(num_(String(d.monto == null ? '' : d.monto).replace(',', '.')), 2);
+  if (!(monto > 0)) throw new Error('Escribe el monto entregado.');
+  if (monto > 1000000) throw new Error('Revisa el monto.');
+  const fecha = fechaPasada_(d.fecha);
+  return conLock_(function () {
+    const fila = { Id: id_('DZ'), Mes: mes, Fecha: fecha, Monto: monto, Nota: String(d.nota || '').trim().slice(0, 200), Usuario: u.nombre, Creado: new Date() };
+    agregarFila_('Diezmos', fila);
+    return { Id: fila.Id, Mes: mes, Monto: monto };
+  });
+}
+
+function diezmoBorrar_(d) {
+  return conLock_(function () {
+    const x = leerTabla_('Diezmos').filter(function (r) { return String(r.Id) === String(d.id); })[0];
+    if (!x) throw new Error('Registro no encontrado.');
+    hoja_('Diezmos').deleteRow(x._row);
+    return true;
+  });
+}
+

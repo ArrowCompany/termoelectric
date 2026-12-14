@@ -290,3 +290,7 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 - En *Ventas → Vender*, el botón 📷 del buscador abre la cámara. Gemini reconoce el producto (etiqueta, marca, medidas) y muestra los más parecidos del inventario: **Muy parecido / Parecido / Poco parecido**. Al tocar uno se abre la cantidad para agregarlo al carrito.
 - Si no hay uno parecido, ofrece buscar con las palabras que reconoció o tomar otra foto. Usa la misma clave de Gemini de *Ajustes*.
 
+
+### Diezmo
+- En *Ganancia real* hay una tarjeta **Diezmo**: el % configurado (10 % por defecto, en *Ajustes*) de **todos los ingresos del mes**, ventas del local + trabajos del técnico.
+- Muestra entregado, por entregar y la ganancia real después del diezmo. **Registrar diezmo entregado** guarda monto, fecha y nota (hoja `Diezmos`); se puede quitar un registro equivocado.

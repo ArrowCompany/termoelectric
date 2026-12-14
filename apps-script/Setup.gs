@@ -35,6 +35,7 @@ const SCHEMA = {
                     'Total', 'PrecioVenta', 'FacturaId', 'FacturaUrl', 'Usuario'],
   Gastos:          ['Id', 'Fecha', 'Categoria', 'Monto', 'Descripcion', 'FotoId', 'FotoUrl', 'Recurrente',
                     'Origen', 'Referencia', 'Usuario'],
+  Diezmos:         ['Id', 'Mes', 'Fecha', 'Monto', 'Nota', 'Usuario', 'Creado'],
 
   // ---- Fase 4: Empleados y marcas ----
   Empleados:       ['Id', 'Nombre', 'Cargo', 'WhatsApp', 'HoraEntrada', 'HoraSalida', 'SueldoSemanal',
@@ -64,7 +65,7 @@ const COLUMNAS_TEXTO = {
   Productos: ['Codigo'], Movimientos: ['Codigo'], Alertas: ['Codigo'], VentaDetalle: ['Numero', 'Codigo'],
   Ventas: ['Numero', 'WhatsApp', 'CedulaRuc', 'NumTransferencia'], Abonos: ['Numero', 'NumTransferencia'], Clientes: ['WhatsApp', 'CedulaRuc'], Proveedores: ['WhatsApp'],
   ProveedorPrecios: ['Codigo'], Compras: ['Codigo'], Empleados: ['WhatsApp', 'HoraEntrada', 'HoraSalida'],
-  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Visitas: ['WhatsApp'], Equipos: ['BTU'], Usuarios: ['Usuario'], Excepciones: ['Fecha', 'Hora']
+  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Visitas: ['WhatsApp'], Equipos: ['BTU'], Usuarios: ['Usuario'], Excepciones: ['Fecha', 'Hora'], Diezmos: ['Mes']
 };
 
 const CONFIG_INICIAL = [
@@ -82,6 +83,7 @@ const CONFIG_INICIAL = [
   ['LOCAL_LNG', -79.922359, 'Longitud del local (fase 4)'],
   ['RADIO_MARCA_M', 100, 'Distancia máxima permitida para marcar (m)'],
   ['TOLERANCIA_MIN', 5, 'Minutos de tolerancia para la entrada (después se descuenta el tiempo tarde)'],
+  ['DIEZMO_PCT', 10, 'Porcentaje del diezmo sobre los ingresos del mes (ventas del local + trabajos del técnico)'],
   ['ALMUERZO_MIN', 60, 'Minutos de almuerzo (para calcular el valor de la hora normal)'],
   ['CORRELATIVO_VENTA', 0, 'Último número de nota de venta (no editar a mano)'],
   ['CORRELATIVO_COMPRA', 0, 'Último número de compra (no editar a mano)'],
@@ -168,7 +170,7 @@ function desbloquearUsuarios() {
  * Versión del esquema de hojas. Al subirla, la próxima petición a la API crea
  * solas las hojas/columnas nuevas (no hace falta volver a ejecutar setup).
  */
-const ESQUEMA_VERSION = 8;
+const ESQUEMA_VERSION = 9;
 
 function asegurarEsquema_() {
   const props = PropertiesService.getScriptProperties();

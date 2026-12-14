@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '6.2.0-foto-ventas';
+const APP_VERSION = '6.3.0-diezmo';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -100,6 +100,8 @@ function rutas_() {
     'gastos.save':      { fn: gastoSave_, roles: ['admin'] },
     'gastos.borrar':    { fn: gastoBorrar_, roles: ['admin'] },
     'resumen.mes':      { fn: resumenMes_, roles: ['admin'] },
+    'diezmo.registrar': { fn: diezmoRegistrar_, roles: ['admin'] },
+    'diezmo.borrar':    { fn: diezmoBorrar_, roles: ['admin'] },
     'excepciones.list': { fn: excepcionesList_, roles: ['admin'] },
     'excepcion.save':   { fn: excepcionSave_, roles: ['admin'] },
     'excepcion.revisar':{ fn: excepcionRevisar_, roles: ['admin'] },

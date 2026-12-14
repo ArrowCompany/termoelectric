@@ -6,7 +6,7 @@
 const CONFIG_EDITABLE = [
   'NEGOCIO_NOMBRE', 'NEGOCIO_DESCRIPCION', 'NEGOCIO_WHATSAPP', 'NEGOCIO_INSTAGRAM',
   'NEGOCIO_DIRECCION', 'NEGOCIO_CIUDAD', 'NEGOCIO_RUC', 'EMAIL_DUENO', 'URL_SISTEMA',
-  'STOCK_MIN_DEFECTO', 'LOCAL_LAT', 'LOCAL_LNG', 'RADIO_MARCA_M', 'NOTA_PIE', 'TOLERANCIA_MIN', 'ALMUERZO_MIN'
+  'STOCK_MIN_DEFECTO', 'LOCAL_LAT', 'LOCAL_LNG', 'RADIO_MARCA_M', 'NOTA_PIE', 'TOLERANCIA_MIN', 'ALMUERZO_MIN', 'DIEZMO_PCT'
 ];
 
 function configGet_() {
@@ -21,6 +21,10 @@ function configSave_(d) {
   return conLock_(function () {
     if (d.EMAIL_DUENO && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.EMAIL_DUENO))) {
       throw new Error('Correo del dueño no válido.');
+    }
+    if (Object.prototype.hasOwnProperty.call(d, 'DIEZMO_PCT') && String(d.DIEZMO_PCT).trim() !== '') {
+      const pct = Number(String(d.DIEZMO_PCT).replace(',', '.'));
+      if (!isFinite(pct) || pct < 0 || pct > 100) throw new Error('El porcentaje del diezmo debe estar entre 0 y 100.');
     }
     CONFIG_EDITABLE.forEach(function (k) {
       if (Object.prototype.hasOwnProperty.call(d, k)) cfgSet_(k, String(d[k] == null ? '' : d[k]).trim());
