@@ -70,8 +70,8 @@
     box.innerHTML = `
       <p class="muted" style="font-size:13px;margin:0 0 10px">${r.activa
         ? `<b class="ok-t">✓ Activa</b> · clave terminada en <code>…${U.esc(r.termina)}</code>. Para cambiarla, pega otra y guarda.`
-        : 'Pega aquí la clave de Google AI Studio (empieza con <code>AIza</code>). Se guarda en el servidor y no se vuelve a mostrar.'}</p>
-      <label class="field"><span>Clave de Gemini</span><input id="ia-key" type="password" autocomplete="off" spellcheck="false" placeholder="${r.activa ? '••••••••••••' + U.esc(r.termina) : 'AIza…'}"></label>
+        : 'Pega aquí la clave de Google AI Studio (empieza con <code>AIza</code> o <code>AQ.</code>). Se guarda en el servidor y no se vuelve a mostrar.'}</p>
+      <label class="field"><span>Clave de Gemini</span><input id="ia-key" type="password" autocomplete="off" spellcheck="false" placeholder="${r.activa ? '••••••••••••' + U.esc(r.termina) : 'AIza… o AQ.…'}"></label>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary btn-sm" id="ia-ok">${U.icon('check')} Guardar y probar</button>
         ${r.activa ? `<button class="btn btn-ghost btn-sm" id="ia-off">Quitar clave</button>` : ''}</div>`;

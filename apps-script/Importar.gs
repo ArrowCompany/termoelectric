@@ -23,7 +23,8 @@ function iaClaveSave_(d) {
   const k = String(d.clave || '').trim();
   const props = PropertiesService.getScriptProperties();
   if (!k) { props.deleteProperty(IA_PROP_CLAVE); return iaEstado_(); }
-  if (!/^AIza[0-9A-Za-z_\-]{30,}$/.test(k)) throw new Error('La clave no parece válida: debe empezar con "AIza" y no tener espacios.');
+  // Google entrega claves "AIza…" (AI Studio) y claves nuevas "AQ.…"; Gemini decide si sirve en la prueba de abajo
+  if (!/^[0-9A-Za-z._\-]{20,300}$/.test(k)) throw new Error('La clave no parece válida: cópiala completa, sin espacios.');
   // Probar la clave antes de guardarla
   const r = iaLlamar_(k, { contents: [{ parts: [{ text: 'Responde solo: ok' }] }], generationConfig: { maxOutputTokens: 5 } });
   if (!r.ok) throw new Error(r.error);
