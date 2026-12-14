@@ -79,8 +79,18 @@
       const clave = U.$('#ia-key', box).value.trim();
       if (!clave) return U.toast('Pega la clave primero.', 'warn');
       const restore = U.busy(e.currentTarget, 'Probando…');
-      try { const x = await API.call('ia.clave.save', { clave }); U.toast('Clave guardada. Ya puedes importar desde foto en Inventario.'); pintarIA(el, x); }
-      catch (ex) { U.toast(ex.message, 'err'); restore(); }
+      try { const x = await API.call('ia.clave.save', { clave }, { timeout: 45000 }); U.toast('Clave guardada. Ya funcionan las fotos en Inventario y Ventas.'); pintarIA(el, x); }
+      catch (ex) {
+        // Si la respuesta no llegó, revisar si la clave quedó guardada de todos modos
+        if (ex.code === 'TIMEOUT') {
+          try {
+            const st = await API.call('ia.estado', {}, { timeout: 20000 });
+            if (st.activa && clave.slice(-4) === st.termina) { U.toast('Clave guardada. Ya funcionan las fotos en Inventario y Ventas.'); return pintarIA(el, st); }
+          } catch (e2) { /* sigue abajo */ }
+          U.toast('Google no respondió a tiempo. Espera un minuto y toca "Guardar y probar" otra vez.', 'err');
+        } else U.toast(ex.message, 'err');
+        restore();
+      }
     };
     const off = U.$('#ia-off', box);
     if (off) off.onclick = async () => {

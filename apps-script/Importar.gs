@@ -26,7 +26,8 @@ function iaClaveSave_(d) {
   // Google entrega claves "AIza…" (AI Studio) y claves nuevas "AQ.…"; Gemini decide si sirve en la prueba de abajo
   if (!/^[0-9A-Za-z._\-]{20,300}$/.test(k)) throw new Error('La clave no parece válida: cópiala completa, sin espacios.');
   // Probar la clave antes de guardarla
-  const r = iaLlamar_(k, { contents: [{ parts: [{ text: 'Responde solo: ok' }] }], generationConfig: { maxOutputTokens: 5 } });
+  // Prueba mínima y rápida (sin "pensar"), con tiempo límite por modelo
+  const r = iaLlamar_(k, { contents: [{ parts: [{ text: 'Responde solo: ok' }] }], generationConfig: { maxOutputTokens: 5, thinkingConfig: { thinkingBudget: 0 } } });
   if (!r.ok) throw new Error(r.error);
   props.setProperty(IA_PROP_CLAVE, k);
   props.setProperty(IA_PROP_MODELO, r.modelo);
@@ -58,7 +59,11 @@ function iaLlamar_(clave, cuerpo) {
     if (code === 200) return { ok: true, data: j, modelo: modelos[i] };
     const msg = (j.error && j.error.message) || ('HTTP ' + code);
     if (code === 404) { ultimo = msg; continue; }                 // modelo no disponible: probar el siguiente
-    if (code === 400 && /API key/i.test(msg)) return { ok: false, error: 'La clave de Gemini no es válida. Revísala en Ajustes.' };
+    if ((code === 400 && /API key/i.test(msg)) || code === 401) return { ok: false, error: 'La clave de Gemini no es válida. Cópiala completa otra vez desde AI Studio.' };
+    if (code === 400 && /thinking/i.test(msg) && cuerpo.generationConfig && cuerpo.generationConfig.thinkingConfig) {
+      // Modelo que no acepta thinkingConfig: reintentar sin él
+      delete cuerpo.generationConfig.thinkingConfig; i--; continue;
+    }
     if (code === 403) return { ok: false, error: 'Gemini rechazó la clave (403). Revisa que esté activa en Google AI Studio.' };
     if (code === 429) return { ok: false, error: 'Se alcanzó el límite gratis de Gemini por ahora. Intenta en unos minutos o mañana.' };
     return { ok: false, error: 'Gemini respondió con error: ' + msg };
