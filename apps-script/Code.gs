@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '6.1.0-papelera';
+const APP_VERSION = '6.2.0-foto-ventas';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -58,6 +58,7 @@ function rutas_() {
     'ia.estado':        { fn: iaEstado_, roles: ['admin', 'vendedor'] },
     'ia.clave.save':    { fn: iaClaveSave_, roles: ['admin'] },
     'inv.foto.leer':    { fn: invFotoLeer_, roles: ['admin', 'vendedor'] },
+    'ventas.foto.buscar': { fn: ventaFotoBuscar_, roles: ['admin', 'vendedor'] },
     'inv.importar':     { fn: invImportar_, roles: ['admin', 'vendedor'] },
     'productos.delete': { fn: productoDelete_, roles: ['admin'] },
     'productos.borrar': { fn: productosBorrar_, roles: ['admin'] },

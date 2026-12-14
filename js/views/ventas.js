@@ -48,9 +48,11 @@
     el.innerHTML = `
       <div class="pos">
         <div class="pos-main">
-          <div class="search">${U.icon('search')}
+          <div class="search con-cam">${U.icon('search')}
             <input id="v-q" type="text" enterkeyhint="search" placeholder="Buscar producto: gas r410, capacitor…" autocomplete="off" value="${U.esc(st.q)}" aria-label="Buscar producto">
             <button class="icon-btn clear ${st.q ? '' : 'hidden'}" id="v-clear" aria-label="Borrar">${U.icon('close')}</button>
+            <label class="icon-btn cam" title="Buscar con una foto del producto" aria-label="Buscar con una foto del producto">${U.icon('camera')}
+              <input type="file" id="v-cam" accept="image/*" capture="environment" hidden></label>
           </div>
           <div class="plist" id="v-res">${'<div class="skel" style="height:72px"></div>'.repeat(5)}</div>
         </div>
@@ -61,6 +63,8 @@
     const pintar = U.debounce(pintarResultados, 60);
     q.addEventListener('input', () => { st.q = q.value; U.$('#v-clear', el).classList.toggle('hidden', !st.q); pintar(); });
     U.$('#v-clear', el).onclick = () => { st.q = ''; q.value = ''; U.$('#v-clear', el).classList.add('hidden'); pintarResultados(); q.focus(); };
+    const cam = U.$('#v-cam', el);
+    cam.onchange = () => { const f = cam.files && cam.files[0]; cam.value = ''; if (f) buscarPorFoto(f); };
 
     st.cargando = true;
     st.productos = await API.call('productos.list').finally(() => { st.cargando = false; });
@@ -115,6 +119,58 @@
       </div>`;
     }).join('') + (lista.length > 40 ? `<p class="muted" style="text-align:center;font-size:13px">Mostrando 40 de ${lista.length}. Escribe más para filtrar.</p>` : '');
     U.$$('[data-cod]', box).forEach((b) => b.onclick = () => abrirCantidad(prod(b.dataset.cod)));
+  }
+
+  /* ---------------- Buscar por foto ---------------- */
+
+  function ponerBusqueda(texto) {
+    const q = U.$('#v-q', root);
+    st.q = texto || '';
+    if (q) q.value = st.q;
+    const c = U.$('#v-clear', root); if (c) c.classList.toggle('hidden', !st.q);
+    pintarResultados();
+  }
+
+  async function buscarPorFoto(file) {
+    let foto = '';
+    const m = U.modal({ title: 'Buscar por foto', body: '<div id="vf"></div>', footer: '<button class="btn btn-ghost" data-close>Cerrar</button>' });
+    const box = U.$('#vf', m.el);
+    box.innerHTML = `<div class="vf-wait"><span class="spin"></span><b>Reconociendo el producto…</b><small class="muted">Tarda unos segundos.</small></div>`;
+    try {
+      foto = await U.comprimirImagen(file, 1100, 0.8);
+      box.insertAdjacentHTML('afterbegin', `<img class="vf-foto" src="${foto}" alt="Foto del producto">`);
+      const r = await API.call('ventas.foto.buscar', { imagen: foto });
+      const encontrados = r.productos.map((x) => ({ p: prod(x.codigo), confianza: x.confianza })).filter((x) => x.p);
+      const otra = `<label class="btn btn-ghost btn-block">${U.icon('camera')} Tomar otra foto
+        <input type="file" accept="image/*" capture="environment" hidden data-otra></label>`;
+      box.innerHTML = `<img class="vf-foto" src="${foto}" alt="Foto del producto">
+        ${r.descripcion ? `<p class="vf-desc">Parece: <b>${U.esc(r.descripcion)}</b></p>` : ''}
+        ${encontrados.length ? `<p class="muted" style="margin:0 0 8px">Toca el producto correcto:</p>
+          <div class="vf-list">${encontrados.map(({ p, confianza }, i) => {
+            const libre = U.round(p.Stock - enCarrito(p.Codigo), 3);
+            const nivel = confianza >= 75 ? 'ok' : confianza >= 45 ? 'bajo' : 'agotado';
+            return `<button class="vf-row ${i === 0 && confianza >= 75 ? 'top' : ''}" data-cod="${U.esc(p.Codigo)}" ${libre > 0 ? '' : 'disabled'}>
+              ${thumb(p)}
+              <span class="vf-info"><b>${U.esc(p.Nombre)}</b>
+                <small>${U.esc(p.Codigo)} · ${U.money(p.Precio)}/${U.uni(p.Unidad)} · ${libre > 0 ? 'quedan ' + U.qtyU(libre, p.Unidad) : (p.Stock > 0 ? 'ya está en el carrito' : 'agotado')}</small></span>
+              <span class="badge ${nivel}">${confianza >= 75 ? 'Muy parecido' : confianza >= 45 ? 'Parecido' : 'Poco parecido'}</span>
+            </button>`;
+          }).join('')}</div>`
+          : `<div class="card empty" style="margin:0">${U.icon('search')}<b>No está en el inventario</b>No encontré un producto parecido en tu inventario.</div>`}
+        <div class="vf-acc">
+          ${r.busqueda ? `<button class="btn btn-ghost btn-block" data-buscar>${U.icon('search')} Buscar “${U.esc(r.busqueda)}”</button>` : ''}
+          ${otra}
+        </div>`;
+      U.$$('[data-cod]', box).forEach((b) => b.onclick = () => { m.close(); abrirCantidad(prod(b.dataset.cod)); });
+      const bb = U.$('[data-buscar]', box); if (bb) bb.onclick = () => { m.close(); ponerBusqueda(r.busqueda); };
+    } catch (ex) {
+      box.innerHTML = `${foto ? `<img class="vf-foto" src="${foto}" alt="">` : ''}
+        <div class="card empty" style="margin:0">${U.icon('alert')}<b>No se pudo buscar</b>${U.esc(ex.message)}</div>
+        <div class="vf-acc"><label class="btn btn-ghost btn-block">${U.icon('camera')} Intentar con otra foto
+          <input type="file" accept="image/*" capture="environment" hidden data-otra></label></div>`;
+    }
+    const o = U.$('[data-otra]', box);
+    if (o) o.onchange = () => { const f = o.files && o.files[0]; if (f) { m.close(); buscarPorFoto(f); } };
   }
 
   function lineasHtml() {

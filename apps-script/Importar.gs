@@ -215,3 +215,81 @@ function autorizarIA() {
   UrlFetchApp.fetch('https://generativelanguage.googleapis.com/', { muteHttpExceptions: true });
   Logger.log('Listo: el sistema ya puede usar Gemini. Ahora pega la clave en Ajustes del sistema.');
 }
+
+/* ---------------- Ventas: buscar producto por foto ---------------- */
+
+/**
+ * d = { imagen: dataURL } → { descripcion, busqueda, productos: [{ codigo, confianza }] }
+ * Gemini mira la foto (etiqueta, marca, forma) y elige los productos más parecidos del inventario.
+ * Solo se devuelven códigos que existen y están activos; si no hay ninguno, se sugiere un texto para buscar.
+ */
+function ventaFotoBuscar_(d) {
+  const clave = iaClave_();
+  if (!clave) throw new Error('La búsqueda por foto no está activada. El dueño debe pegar la clave de Gemini en Ajustes.');
+  const m = String(d.imagen || '').match(/^data:(image\/[a-z+]+);base64,(.+)$/);
+  if (!m) throw new Error('Falta la foto.');
+  if (m[2].length > 7000000) throw new Error('La foto es muy pesada.');
+
+  const productos = leerTabla_('Productos').filter(function (p) { return bool_(p.Activo, true); });
+  if (!productos.length) throw new Error('El inventario está vacío.');
+  const catalogo = productos.slice(0, 800).map(function (p) {
+    return p.Codigo + ' | ' + p.Nombre + (p.Marca ? ' | ' + p.Marca : '') + ' | ' + (p.Categoria || '');
+  }).join('\n');
+
+  const prompt =
+    'Eres vendedor de un local de repuestos y servicio de línea blanca (aires acondicionados, refrigeradoras, lavadoras, cocinas, microondas, gases refrigerantes) en Ecuador.\n' +
+    'La foto muestra UN producto que un cliente quiere comprar. Lee etiquetas, marca, modelo, medidas (BTU, µF, voltios, pulgadas, HP, tipo de gas) y forma.\n' +
+    'Luego elige de la lista de inventario los productos que más se parecen, del más probable al menos probable (máximo 5).\n' +
+    'Reglas:\n' +
+    '- descripcion: qué es el producto en pocas palabras, con las medidas que se lean (ej. "Capacitor 35+5 µF 440 V").\n' +
+    '- busqueda: 1 a 3 palabras clave para buscarlo en el inventario (ej. "capacitor 35").\n' +
+    '- candidatos: solo códigos que estén EXACTAMENTE en la lista. confianza de 0 a 100. Si nada se parece, lista vacía. No inventes códigos.\n' +
+    '- Si la medida de la foto no coincide con la del producto, baja la confianza.\n\n' +
+    'Inventario (código | nombre | marca | categoría):\n' + catalogo;
+
+  const cuerpo = {
+    contents: [{ parts: [{ inline_data: { mime_type: m[1], data: m[2] } }, { text: prompt }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          descripcion: { type: 'STRING' },
+          busqueda: { type: 'STRING' },
+          candidatos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { codigo: { type: 'STRING' }, confianza: { type: 'NUMBER' } }, required: ['codigo'] } }
+        },
+        required: ['descripcion', 'candidatos']
+      }
+    }
+  };
+  const r = iaLlamar_(clave, cuerpo);
+  if (!r.ok) throw new Error(r.error);
+  let salida = {};
+  try {
+    salida = JSON.parse(r.data.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join(''));
+  } catch (err) {
+    throw new Error('No se pudo reconocer la foto. Toma otra con buena luz y que se vea la etiqueta.');
+  }
+  return ventaFotoResultado_(salida, productos);
+}
+
+/** Valida lo que respondió Gemini contra el inventario (separado para poder probarlo). */
+function ventaFotoResultado_(salida, productos) {
+  const activos = {};
+  productos.forEach(function (p) { activos[String(p.Codigo).trim().toUpperCase()] = String(p.Codigo); });
+  const vistos = {};
+  const lista = [];
+  (salida.candidatos || []).forEach(function (c) {
+    const k = String(c && c.codigo || '').trim().toUpperCase();
+    if (!activos[k] || vistos[k]) return;
+    vistos[k] = true;
+    lista.push({ codigo: activos[k], confianza: Math.max(0, Math.min(100, Math.round(num_(c.confianza)))) });
+  });
+  lista.sort(function (a, b) { return b.confianza - a.confianza; });
+  return {
+    descripcion: String(salida.descripcion || '').trim().slice(0, 140),
+    busqueda: String(salida.busqueda || '').trim().slice(0, 60),
+    productos: lista.slice(0, 5)
+  };
+}

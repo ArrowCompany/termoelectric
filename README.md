@@ -286,3 +286,7 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 - Nada se pierde: queda en **Ajustes → Inventario borrado / Clientes borrados**, con fecha y quién lo borró, y se puede **Restaurar**. Las ventas, compras y movimientos antiguos no cambian.
 - Si un cliente borrado vuelve a comprar con su mismo WhatsApp o cédula, vuelve solo a la lista.
 
+### Ventas: buscar producto con una foto
+- En *Ventas → Vender*, el botón 📷 del buscador abre la cámara. Gemini reconoce el producto (etiqueta, marca, medidas) y muestra los más parecidos del inventario: **Muy parecido / Parecido / Poco parecido**. Al tocar uno se abre la cantidad para agregarlo al carrito.
+- Si no hay uno parecido, ofrece buscar con las palabras que reconoció o tomar otra foto. Usa la misma clave de Gemini de *Ajustes*.
+
