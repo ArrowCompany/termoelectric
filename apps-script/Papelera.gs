@@ -74,3 +74,37 @@ function papeleraRestaurar_(d) {
     return { restaurados: n };
   });
 }
+
+/**
+ * Eliminar para siempre lo que está en la papelera. d = { tipo: 'producto' | 'cliente', ids: [...] }
+ * Solo borra filas que ya estaban borradas (Activo = falso). Las ventas, compras y movimientos
+ * antiguos guardan su propio nombre, así que el historial no cambia.
+ */
+function papeleraEliminar_(d) {
+  const ids = listaIds_(d.ids);
+  const esProd = d.tipo === 'producto';
+  if (!esProd && d.tipo !== 'cliente') throw new Error('Tipo no válido.');
+  const lista = esProd ? ids.map(function (i) { return i.toUpperCase(); }) : ids;
+  const nombre = esProd ? 'Productos' : 'Clientes';
+  return conLock_(function () {
+    const filas = [];
+    leerTabla_(nombre).forEach(function (x) {
+      const k = esProd ? String(x.Codigo).trim().toUpperCase() : String(x.Id);
+      if (lista.indexOf(k) < 0 || bool_(x.Activo, true)) return;
+      filas.push(x._row);
+    });
+    const sh = hoja_(nombre);
+    // Sheets no deja borrar todas las filas sin congelar: dejar una vacía de reserva
+    if (filas.length && sh.getMaxRows() - filas.length <= sh.getFrozenRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
+    // Borrar de abajo hacia arriba, juntando filas seguidas en un solo paso
+    filas.sort(function (a, b) { return b - a; });
+    let i = 0;
+    while (i < filas.length) {
+      let j = i;
+      while (j + 1 < filas.length && filas[j + 1] === filas[j] - 1) j++;
+      sh.deleteRows(filas[j], j - i + 1);
+      i = j + 1;
+    }
+    return { eliminados: filas.length };
+  });
+}

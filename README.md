@@ -284,6 +284,7 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 ### Borrar y papelera
 - *Inventario* y *Clientes* (solo el dueño): **Borrar varios** → tocar los que se van (o **Todos** y quitar los que se quedan) → **Borrar**. También se borra uno desde su ficha.
 - Nada se pierde: queda en **Ajustes → Inventario borrado / Clientes borrados**, con fecha y quién lo borró, y se puede **Restaurar**. Las ventas, compras y movimientos antiguos no cambian.
+- Para quitarlos del todo, en la papelera usa el tacho de cada uno o **Eliminar todos para siempre**. Pide confirmación y no se puede deshacer; el historial (ventas, compras, movimientos) guarda su propio nombre y no cambia.
 - Si un cliente borrado vuelve a comprar con su mismo WhatsApp o cédula, vuelve solo a la lista.
 
 ### Ventas: buscar producto con una foto

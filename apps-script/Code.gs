@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '6.3.0-diezmo';
+const APP_VERSION = '6.4.0-papelera';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -65,6 +65,7 @@ function rutas_() {
     'clientes.borrar':  { fn: clientesBorrar_, roles: ['admin'] },
     'papelera.list':    { fn: papeleraList_, roles: ['admin'] },
     'papelera.restaurar': { fn: papeleraRestaurar_, roles: ['admin'] },
+    'papelera.eliminar': { fn: papeleraEliminar_, roles: ['admin'] },
     'stock.mover':      { fn: stockMover_, roles: ['admin', 'vendedor'] },
     'movimientos.list': { fn: movimientosList_, roles: ['admin', 'vendedor'] },
 

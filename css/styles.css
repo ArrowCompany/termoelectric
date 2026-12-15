@@ -888,3 +888,7 @@ label.check input { width: 18px; height: 18px; }
 .dz-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
 .dz-row:last-child { border-bottom: 0; }
 .dz-row span { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; }
+.pap-del { color: var(--bad); flex: none; }
+.pap-acc { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.pap-acc .btn { flex: 1; }
+.pap-vaciar { color: var(--bad); border-color: var(--bad-bg); }

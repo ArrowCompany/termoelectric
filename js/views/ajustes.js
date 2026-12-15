@@ -41,10 +41,13 @@
       if (!box) return;
       if (!lista.length) { box.innerHTML = `<p class="muted pap-vacio">${vacio}</p>`; return; }
       box.innerHTML = `
-        <p class="muted" style="margin:0 0 8px">${lista.length} ${lista.length === 1 ? 'borrado' : 'borrados'}. Restaurar lo devuelve a su lista tal como estaba.</p>
+        <p class="muted" style="margin:0 0 8px">${lista.length} ${lista.length === 1 ? 'borrado' : 'borrados'}. Restaurar lo devuelve a su lista tal como estaba. El tacho lo elimina para siempre.</p>
         <div class="pap-list">${lista.map((x) => `<div class="pap-row">${fila(x)}
-          <button class="btn btn-sm btn-ghost" data-r="${U.esc(tipo === 'producto' ? x.Codigo : x.Id)}">${U.icon('refresh')} Restaurar</button></div>`).join('')}</div>
-        ${lista.length > 1 ? `<button class="btn btn-sm btn-ghost btn-block" data-todos style="margin-top:8px">Restaurar todos (${lista.length})</button>` : ''}`;
+          <button class="btn btn-sm btn-ghost" data-r="${U.esc(tipo === 'producto' ? x.Codigo : x.Id)}">${U.icon('refresh')} Restaurar</button>
+          <button class="icon-btn pap-del" data-x="${U.esc(tipo === 'producto' ? x.Codigo : x.Id)}" data-n="${U.esc(x.Nombre)}" aria-label="Eliminar para siempre" title="Eliminar para siempre">${U.icon('trash')}</button></div>`).join('')}</div>
+        <div class="pap-acc">
+          ${lista.length > 1 ? `<button class="btn btn-sm btn-ghost" data-todos>Restaurar todos (${lista.length})</button>` : ''}
+          <button class="btn btn-sm btn-ghost pap-vaciar" data-vaciar>${U.icon('trash')} Eliminar ${lista.length === 1 ? '' : 'todos '}para siempre${lista.length > 1 ? ` (${lista.length})` : ''}</button></div>`;
       const restaurar = async (ids, btn) => {
         const stop = U.busy(btn, 'Restaurando…');
         try {
@@ -53,7 +56,22 @@
           cargarPapelera(el);
         } catch (ex) { stop(); U.toast(ex.message, 'err'); }
       };
+      const eliminar = async (ids, btn, que) => {
+        const ok = await U.confirm(`Se va a eliminar para siempre ${que}. Esto no se puede deshacer. Las ventas, compras y movimientos antiguos no cambian.`,
+          { titulo: 'Eliminar para siempre', ok: 'Eliminar', peligro: true });
+        if (!ok) return;
+        const stop = U.busy(btn, 'Eliminando…');
+        try {
+          const x = await API.call('papelera.eliminar', { tipo, ids });
+          U.toast(x.eliminados === 1 ? 'Eliminado para siempre.' : `${x.eliminados} eliminados para siempre.`);
+          cargarPapelera(el);
+        } catch (ex) { stop(); U.toast(ex.message, 'err'); }
+      };
+      const nombreTipo = (n) => tipo === 'producto' ? (n === 1 ? 'producto' : 'productos') : (n === 1 ? 'cliente' : 'clientes');
       U.$$('[data-r]', box).forEach((b) => b.onclick = () => restaurar([b.dataset.r], b));
+      U.$$('[data-x]', box).forEach((b) => b.onclick = () => eliminar([b.dataset.x], b, `«${b.dataset.n}»`));
+      U.$('[data-vaciar]', box).onclick = (e) => eliminar(lista.map((x) => tipo === 'producto' ? x.Codigo : x.Id), e.currentTarget,
+        lista.length === 1 ? `«${lista[0].Nombre}»` : `${lista.length} ${nombreTipo(lista.length)}`);
       const bt = U.$('[data-todos]', box);
       if (bt) bt.onclick = () => restaurar(lista.map((x) => tipo === 'producto' ? x.Codigo : x.Id), bt);
     };
