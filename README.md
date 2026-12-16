@@ -295,3 +295,11 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 ### Diezmo
 - En *Ganancia real* hay una tarjeta **Diezmo**: el % configurado (10 % por defecto, en *Ajustes*) de **todos los ingresos del mes**, ventas del local + trabajos del técnico.
 - Muestra entregado, por entregar y la ganancia real después del diezmo. **Registrar diezmo entregado** guarda monto, fecha y nota (hoja `Diezmos`); se puede quitar un registro equivocado.
+
+### Link de pedidos (retiro en el local)
+- Link para clientes: `https://arrowcompany.github.io/termoelectric/pedido/` (también está en **Pedidos → Copiar / Compartir**). No pide usuario ni PIN.
+- Muestra solo productos activos **con stock y precio**; nunca el costo ni el stock exacto (máximo 99 por producto).
+- El cliente pone nombre, WhatsApp y si paga en **efectivo o transferencia**. Los datos de la cuenta se escriben en **Ajustes → Cuenta para transferencias**.
+- Al enviar: el pedido queda en **Pedidos** con aviso en la campana, y el cliente tiene un botón para mandarlo por WhatsApp al negocio. **El pedido no descuenta stock.**
+- En **Pedidos**: *Listo* (avisa al cliente por WhatsApp) → *Pasar a venta* (carga el carrito de Ventas con el cliente y el pago) → al guardar la nota, el pedido queda **Entregado** con su número de nota. También se puede cancelar y reabrir.
+- Frenos: el precio lo pone el servidor, máximo 3 pedidos pendientes por WhatsApp, 40 pedidos por hora en total y una trampa para robots.

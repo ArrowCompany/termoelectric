@@ -36,6 +36,8 @@ const SCHEMA = {
   Gastos:          ['Id', 'Fecha', 'Categoria', 'Monto', 'Descripcion', 'FotoId', 'FotoUrl', 'Recurrente',
                     'Origen', 'Referencia', 'Usuario'],
   Diezmos:         ['Id', 'Mes', 'Fecha', 'Monto', 'Nota', 'Usuario', 'Creado'],
+  Pedidos:         ['Id', 'Numero', 'Fecha', 'Cliente', 'WhatsApp', 'Metodo', 'Nota', 'Items', 'Total', 'Estado',
+                    'Venta', 'Atendido', 'Actualizado'],
 
   // ---- Fase 4: Empleados y marcas ----
   Empleados:       ['Id', 'Nombre', 'Cargo', 'WhatsApp', 'HoraEntrada', 'HoraSalida', 'SueldoSemanal',
@@ -65,7 +67,7 @@ const COLUMNAS_TEXTO = {
   Productos: ['Codigo'], Movimientos: ['Codigo'], Alertas: ['Codigo'], VentaDetalle: ['Numero', 'Codigo'],
   Ventas: ['Numero', 'WhatsApp', 'CedulaRuc', 'NumTransferencia'], Abonos: ['Numero', 'NumTransferencia'], Clientes: ['WhatsApp', 'CedulaRuc'], Proveedores: ['WhatsApp'],
   ProveedorPrecios: ['Codigo'], Compras: ['Codigo'], Empleados: ['WhatsApp', 'HoraEntrada', 'HoraSalida'],
-  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Visitas: ['WhatsApp'], Equipos: ['BTU'], Usuarios: ['Usuario'], Excepciones: ['Fecha', 'Hora'], Diezmos: ['Mes']
+  ClientesTec: ['WhatsApp'], VisitaRepuestos: ['Codigo'], Visitas: ['WhatsApp'], Equipos: ['BTU'], Usuarios: ['Usuario'], Excepciones: ['Fecha', 'Hora'], Diezmos: ['Mes'], Pedidos: ['Numero', 'WhatsApp', 'Venta']
 };
 
 const CONFIG_INICIAL = [
@@ -87,6 +89,8 @@ const CONFIG_INICIAL = [
   ['ALMUERZO_MIN', 60, 'Minutos de almuerzo (para calcular el valor de la hora normal)'],
   ['CORRELATIVO_VENTA', 0, 'Último número de nota de venta (no editar a mano)'],
   ['CORRELATIVO_COMPRA', 0, 'Último número de compra (no editar a mano)'],
+  ['CORRELATIVO_PEDIDO', 0, 'Último número de pedido del link público (no editar a mano)'],
+  ['PEDIDO_CUENTA', '', 'Datos de la cuenta para pagos por transferencia (se muestran al cliente en el link de pedidos)'],
   ['CORRELATIVO_SERVICIO', 0, 'Último número de servicio técnico (no editar a mano)'],
   ['NOTA_PIE', 'Gracias por su preferencia. Revise su producto antes de salir del local.', 'Texto al pie de la nota de venta'],
   ['LOGO_ID', '', 'Logo de los PDF en Drive (se carga solo al entrar como admin)']
@@ -170,7 +174,7 @@ function desbloquearUsuarios() {
  * Versión del esquema de hojas. Al subirla, la próxima petición a la API crea
  * solas las hojas/columnas nuevas (no hace falta volver a ejecutar setup).
  */
-const ESQUEMA_VERSION = 9;
+const ESQUEMA_VERSION = 10;
 
 function asegurarEsquema_() {
   const props = PropertiesService.getScriptProperties();

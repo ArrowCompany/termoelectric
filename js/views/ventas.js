@@ -11,7 +11,8 @@
   const st = {
     productos: [], clientes: null, q: '',
     carrito: cargarCarrito(),
-    notas: { q: '', periodo: 'hoy', dia: '' }
+    notas: { q: '', periodo: 'hoy', dia: '' },
+    pedido: null   // pedido del link público que se está vendiendo
   };
   let root = null;
 
@@ -20,6 +21,26 @@
   const totalCarrito = () => U.round(st.carrito.reduce((s, l) => s + U.round(l.cantidad * l.precio, 2), 0), 2);
   const prod = (cod) => st.productos.find((p) => p.Codigo === cod);
   const enCarrito = (cod, excepto) => st.carrito.reduce((s, l, i) => s + (l.codigo === cod && i !== excepto ? l.cantidad : 0), 0);
+
+  /* Pedido del link público: lo deja Pedidos → "Pasar a venta" */
+  function leerPedido() {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem('te_pedido_venta')); } catch (e) { p = null; }
+    if (p && p.nuevo) { st.carrito = cargarCarrito(); p.nuevo = false; sessionStorage.setItem('te_pedido_venta', JSON.stringify(p)); }
+    st.pedido = p;
+  }
+  function soltarPedido() { st.pedido = null; sessionStorage.removeItem('te_pedido_venta'); pintarPedido(); }
+  function pintarPedido() {
+    const box = root && U.$('#v-ped', root);
+    if (!box) return;
+    const p = st.pedido;
+    box.innerHTML = p ? `<div class="v-ped">${U.icon('receipt')}<span><b>Pedido N° ${U.esc(p.numero)} · ${U.esc(p.cliente)}</b>
+        <small>Paga con ${U.esc(String(p.metodo).toLowerCase())}. Al guardar la nota de venta el pedido queda entregado.</small></span>
+        <button class="btn btn-sm btn-ghost" id="v-ped-x">Quitar</button></div>` : '';
+    const x = U.$('#v-ped-x', box);
+    if (x) x.onclick = soltarPedido;
+  }
+  const waLocal = (w) => { const d = String(w || '').replace(/\D/g, ''); return d.indexOf('593') === 0 && d.length === 12 ? '0' + d.slice(3) : d; };
 
   const hoyStr = (offset = 0) => {
     const d = new Date(); d.setDate(d.getDate() + offset);
@@ -48,6 +69,7 @@
     el.innerHTML = `
       <div class="pos">
         <div class="pos-main">
+          <div id="v-ped"></div>
           <div class="search con-cam">${U.icon('search')}
             <input id="v-q" type="text" enterkeyhint="search" placeholder="Buscar producto: gas r410, capacitor…" autocomplete="off" value="${U.esc(st.q)}" aria-label="Buscar producto">
             <button class="icon-btn clear ${st.q ? '' : 'hidden'}" id="v-clear" aria-label="Borrar">${U.icon('close')}</button>
@@ -66,6 +88,8 @@
     const cam = U.$('#v-cam', el);
     cam.onchange = () => { const f = cam.files && cam.files[0]; cam.value = ''; if (f) buscarPorFoto(f); };
 
+    leerPedido();
+    pintarPedido();
     st.cargando = true;
     st.productos = await API.call('productos.list').finally(() => { st.cargando = false; });
     // Limpia del carrito productos que ya no existen
@@ -364,6 +388,10 @@
       tr: { banco: '', num: '', foto: '' }, entrega: 'Entregado',
       cliente: { id: '', nombre: '', whatsapp: '', cedulaRuc: '' }
     };
+    if (st.pedido) {
+      c.metodo = st.pedido.metodo === 'Transferencia' ? 'Transferencia' : 'Efectivo';
+      c.cliente = { id: '', nombre: st.pedido.cliente || '', whatsapp: waLocal(st.pedido.whatsapp), cedulaRuc: '' };
+    }
     if (!st.clientes) API.call('clientes.list').then((r) => { st.clientes = r; }).catch(() => { st.clientes = []; });
 
     const m = U.modal({ title: 'Cobrar', body: '<div id="cb-body"></div>', footer: '<div id="cb-foot" style="display:contents"></div>' });
@@ -566,8 +594,10 @@
             abono: c.tipo === 'abono', monto: abono(), entrega: c.entrega,
             banco: trf ? c.tr.banco : '', numTransferencia: trf ? String(c.tr.num).trim() : '',
             comprobante: trf ? c.tr.foto : '',
-            cliente: { id: cl.id, nombre: cl.nombre.trim(), whatsapp: cl.whatsapp.trim(), cedulaRuc: dced }
+            cliente: { id: cl.id, nombre: cl.nombre.trim(), whatsapp: cl.whatsapp.trim(), cedulaRuc: dced },
+            pedidoId: st.pedido ? st.pedido.id : ''
           });
+          if (st.pedido) soltarPedido();
           r.productos.forEach((p) => { const i = st.productos.findIndex((x) => x.Codigo === p.Codigo); if (i >= 0) st.productos[i] = p; });
           st.carrito = []; guardarCarrito(); st.clientes = null;
           m.close();

@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '6.4.0-papelera';
+const APP_VERSION = '6.5.0-pedidos';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -107,6 +107,12 @@ function rutas_() {
     'excepcion.save':   { fn: excepcionSave_, roles: ['admin'] },
     'excepcion.revisar':{ fn: excepcionRevisar_, roles: ['admin'] },
     'excepcion.borrar': { fn: excepcionBorrar_, roles: ['admin'] },
+
+    // Pedidos: link público /pedido/ (retiro en el local) y su lista en el sistema
+    'pedido.catalogo':  { fn: pedidoCatalogo_, publico: true },
+    'pedido.crear':     { fn: pedidoCrear_, publico: true },
+    'pedidos.list':     { fn: pedidosList_, roles: ['admin', 'vendedor'] },
+    'pedidos.estado':   { fn: pedidoEstado_, roles: ['admin', 'vendedor'] },
 
     // Página /empleados/ (pública: valida el PIN del empleado en cada llamada)
     'marca.empleados':  { fn: marcaEmpleados_, publico: true },

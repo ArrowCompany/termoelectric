@@ -137,6 +137,8 @@
       <button type="button" class="btn btn-ghost btn-sm" id="aj-gps" style="margin-bottom:14px">${U.icon('pin')} Usar mi ubicación actual</button>
       <div class="grid2">${f('TOLERANCIA_MIN', 'Tolerancia de entrada (min) <em>(después se descuenta el tiempo tarde)</em>', 'inputmode="numeric"')}${f('ALMUERZO_MIN', 'Almuerzo (min) <em>(para el valor de la hora)</em>', 'inputmode="numeric"')}</div>
       <div class="grid2">${f('DIEZMO_PCT', 'Diezmo (%) <em>(sobre todos los ingresos del mes: local + técnico)</em>', 'inputmode="decimal"')}</div>
+      <label class="field"><span>Cuenta para transferencias <em>(sale en el link de pedidos cuando el cliente elige transferencia)</em></span>
+        <textarea name="PEDIDO_CUENTA" rows="3" placeholder="Banco Pichincha · Ahorros N° 2200000000 · A nombre de … · Cédula …">${U.esc(c.PEDIDO_CUENTA)}</textarea></label>
       <button type="submit" class="btn btn-primary btn-block">Guardar ajustes</button>
     </form>`;
     const form = U.$('#aj-form', el);

@@ -116,6 +116,7 @@ function ventaCrear_(d, u) {
 
   const res = conLock_(function () {
     // 1) Validar todo ANTES de tocar el stock
+    const pedido = pedidoParaVenta_(d.pedidoId);
     const productos = leerTabla_('Productos');
     const usado = {};
     const det = lineas.map(function (l) {
@@ -190,6 +191,7 @@ function ventaCrear_(d, u) {
       PdfId: '', PdfUrl: '', Usuario: u.nombre, Estado: 'Emitida'
     };
     agregarFila_('Ventas', venta);
+    pedidoEntregado_(pedido, numero, u);
     // Primer abono: queda en el historial de pagos
     let abonoId = '';
     if (esAbono && pagado > 0) {

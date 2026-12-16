@@ -7,6 +7,7 @@
     { id: 'ventas', label: 'Ventas', icon: 'cart', roles: ['admin', 'vendedor'] },
     { id: 'inicio', label: 'Inicio', icon: 'home', roles: ['admin', 'vendedor', 'tecnico'] },
     { sep: 'Tienda' },
+    { id: 'pedidos', label: 'Pedidos', icon: 'receipt', roles: ['admin', 'vendedor'] },
     { id: 'inventario', label: 'Inventario', icon: 'box', roles: ['admin', 'vendedor'] },
     { id: 'clientes', label: 'Clientes', icon: 'users', roles: ['admin', 'vendedor'] },
     { sep: 'Administración' },
@@ -244,11 +245,11 @@
     renderBell() {
       const { items, noLeidas } = App.alertas;
       const p = U.$('#bell-panel');
-      p.innerHTML = `<div class="bell-head">${U.icon('bell')}<b>Alertas de stock</b>
+      p.innerHTML = `<div class="bell-head">${U.icon('bell')}<b>Alertas</b>
           ${noLeidas ? `<button class="btn btn-sm btn-ghost" id="bell-read">Marcar leídas</button>` : ''}</div>
         <div class="bell-list">${items.length ? items.map((a) => `
-          <button class="bell-item ${a.Leida ? '' : 'unread'}" data-cod="${U.esc(a.Codigo)}" data-id="${U.esc(a.Id)}">
-            <span class="dot ${a.Tipo === 'Agotado' ? 'agotado' : 'bajo'}">${U.icon('alert')}</span>
+          <button class="bell-item ${a.Leida ? '' : 'unread'}" data-cod="${U.esc(a.Codigo)}" data-id="${U.esc(a.Id)}" data-tipo="${U.esc(a.Tipo)}">
+            <span class="dot ${a.Tipo === 'Pedido' ? 'pedido' : a.Tipo === 'Agotado' ? 'agotado' : 'bajo'}">${U.icon(a.Tipo === 'Pedido' ? 'cart' : 'alert')}</span>
             <span><p><b>${U.esc(a.Tipo)}</b> · ${U.esc(a.Mensaje)}</p>
             <small>${U.hace(a.Fecha)}${a.CorreoEnviado ? ' · correo enviado al dueño' : ''}</small></span>
           </button>`).join('') : `<div class="empty">${U.icon('check')}<b>Todo en orden</b>No hay alertas.</div>`}
@@ -261,7 +262,8 @@
       U.$$('.bell-item', p).forEach((b) => b.onclick = () => {
         API.call('alertas.leer', { ids: [b.dataset.id] }).then(App.loadBell).catch(() => {});
         p.classList.add('hidden');
-        if (App.puede('inventario')) App.go('inventario', { p: b.dataset.cod });
+        if (b.dataset.tipo === 'Pedido') { if (App.puede('pedidos')) App.go('pedidos'); }
+        else if (App.puede('inventario')) App.go('inventario', { p: b.dataset.cod });
       });
     },
 
