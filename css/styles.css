@@ -892,6 +892,10 @@ label.check input { width: 18px; height: 18px; }
 .pap-acc { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .pap-acc .btn { flex: 1; }
 .pap-vaciar { color: var(--bad); border-color: var(--bad-bg); }
+.rein-card { margin-top: 16px; border-color: var(--bad-bg); }
+.rein-list { border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; max-height: 260px; overflow: auto; }
+.rein-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; }
+.rein-row + .rein-row { border-top: 1px solid var(--line); }
 
 /* ---------- Link público de pedidos (/pedido/) ---------- */
 .pd-body { padding-bottom: 96px; }

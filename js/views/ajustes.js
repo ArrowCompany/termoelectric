@@ -17,8 +17,13 @@
       <div class="two-col pap">
         <div class="card"><h3 class="card-title">${U.icon('box')} Inventario borrado</h3><div id="aj-pap-p"><div class="skel" style="height:80px"></div></div></div>
         <div class="card"><h3 class="card-title">${U.icon('users')} Clientes borrados</h3><div id="aj-pap-c"><div class="skel" style="height:80px"></div></div></div>
-      </div>`;
+      </div>
+      <div class="card rein-card"><h3 class="card-title">${U.icon('refresh')} Empezar de cero</h3>
+        <p class="muted" style="margin:0 0 10px">Borra para siempre las ventas, abonos, compras, gastos, diezmos, pedidos, todo lo del técnico (ingresos, gastos, visitas y agenda), las marcas, permisos y roles de pago, y el historial de movimientos. El stock de todos los productos queda en 0 y la numeración vuelve a 0001.<br>
+        Se quedan los productos con sus precios, los clientes, proveedores, empleados, los clientes del técnico, los usuarios y estos ajustes.</p>
+        <button class="btn btn-sm btn-ghost pap-vaciar" id="aj-rein">${U.icon('trash')} Dejar todo en cero…</button></div>`;
     cargarPapelera(el);
+    U.$('#aj-rein', el).onclick = (e) => abrirReinicio(e.currentTarget);
     U.$('#aj-new', el).onclick = () => abrirUsuario(null, el);
     const [cfg, users] = await Promise.all([API.call('config.get'), API.call('usuarios.list')]);
     pintarConfig(el, cfg);
@@ -81,6 +86,46 @@
     bloque('#aj-pap-c', 'cliente', r.clientes,
       (c) => `<div class="pap-info"><b>${U.esc(c.Nombre)}</b><small>${U.esc(c.WhatsApp || 'sin WhatsApp')}${cuando(c) ? ' · borrado ' + U.esc(cuando(c)) : ''}</small></div>`,
       'No hay clientes borrados.');
+  }
+
+  /* ---------------- Empezar de cero ---------------- */
+
+  const REIN_NOMBRES = {
+    Ventas: 'Notas de venta', VentaDetalle: 'Productos vendidos', Abonos: 'Abonos', Compras: 'Compras', Gastos: 'Gastos',
+    Diezmos: 'Diezmos', Pedidos: 'Pedidos del link', Movimientos: 'Movimientos de stock', Alertas: 'Avisos de la campana',
+    Visitas: 'Visitas del técnico', VisitaRepuestos: 'Repuestos usados en visitas', TecnicoMovs: 'Ingresos y gastos del técnico',
+    AgendaTec: 'Agenda del técnico', Marcas: 'Marcas de empleados', Excepciones: 'Permisos y atrasos', RolesPago: 'Roles de pago'
+  };
+
+  async function abrirReinicio(btn) {
+    const stop = U.busy(btn, 'Contando…');
+    let r;
+    try { r = await API.call('reinicio.resumen'); } catch (ex) { stop(); return U.toast(ex.message, 'err'); }
+    stop();
+    const filas = Object.keys(REIN_NOMBRES).filter((k) => r.hojas[k]).map((k) =>
+      `<div class="rein-row"><span>${REIN_NOMBRES[k]}</span><b>${r.hojas[k]}</b></div>`).join('');
+    U.modal({
+      title: 'Dejar todo en cero',
+      body: `<p style="margin:0 0 10px">Se van a borrar <b>para siempre</b> ${r.total} ${r.total === 1 ? 'registro' : 'registros'}${r.productosConStock ? ` y el stock de ${r.productosConStock} ${r.productosConStock === 1 ? 'producto' : 'productos'} pasará a 0` : ''}. <b>Esto no se puede deshacer.</b></p>
+        ${filas ? `<div class="rein-list">${filas}</div>` : '<p class="muted">No hay registros para borrar.</p>'}
+        <p class="muted" style="margin:10px 0">Consejo: antes, en Google Sheets usa Archivo → Crear una copia, por si necesitas ver algo viejo.</p>
+        <label class="field"><span>Para confirmar escribe BORRAR</span><input id="rein-txt" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BORRAR"></label>`,
+      footer: `<button class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-danger" id="rein-ok" disabled>Borrar todo</button>`,
+      onMount(m, mm) {
+        const txt = U.$('#rein-txt', m), ok = U.$('#rein-ok', m);
+        txt.oninput = () => { ok.disabled = txt.value.trim().toUpperCase() !== 'BORRAR'; };
+        ok.onclick = async () => {
+          const restore = U.busy(ok, 'Borrando…');
+          try {
+            const x = await API.call('reinicio.ejecutar', { confirmar: txt.value.trim() });
+            mm.close();
+            U.toast(`Listo: ${x.total} registros borrados y stock en 0.`);
+            App.loadBell && App.loadBell();
+          } catch (ex) { restore(); U.toast(ex.message, 'err'); }
+        };
+      }
+    });
   }
 
   function pintarIA(el, r) {

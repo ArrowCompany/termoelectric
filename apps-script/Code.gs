@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '6.5.0-pedidos';
+const APP_VERSION = '6.6.0-reinicio';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {
@@ -66,6 +66,8 @@ function rutas_() {
     'papelera.list':    { fn: papeleraList_, roles: ['admin'] },
     'papelera.restaurar': { fn: papeleraRestaurar_, roles: ['admin'] },
     'papelera.eliminar': { fn: papeleraEliminar_, roles: ['admin'] },
+    'reinicio.resumen': { fn: reinicioResumen_, roles: ['admin'] },
+    'reinicio.ejecutar': { fn: reinicioEjecutar_, roles: ['admin'] },
     'stock.mover':      { fn: stockMover_, roles: ['admin', 'vendedor'] },
     'movimientos.list': { fn: movimientosList_, roles: ['admin', 'vendedor'] },
 

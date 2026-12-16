@@ -287,6 +287,12 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 - Para quitarlos del todo, en la papelera usa el tacho de cada uno o **Eliminar todos para siempre**. Pide confirmación y no se puede deshacer; el historial (ventas, compras, movimientos) guarda su propio nombre y no cambia.
 - Si un cliente borrado vuelve a comprar con su mismo WhatsApp o cédula, vuelve solo a la lista.
 
+### Empezar de cero (borrar datos de prueba)
+- **Ajustes → Empezar de cero → Dejar todo en cero…** (solo el dueño). Muestra cuántos registros hay y pide escribir **BORRAR**.
+- Borra para siempre ventas, abonos, compras, gastos (también los recurrentes), diezmos, pedidos del link, todo lo del técnico (ingresos, gastos, visitas, agenda), marcas, permisos, roles de pago, movimientos de stock y avisos. Pone el stock de todos los productos en 0 y la numeración vuelve a 0001.
+- Se quedan productos (con precios), clientes, proveedores, empleados, clientes y equipos del técnico, usuarios y ajustes. Las fotos y PDF en Drive no se tocan.
+- No se puede deshacer: antes conviene hacer **Archivo → Crear una copia** de la hoja.
+
 ### Ventas: buscar producto con una foto
 - En *Ventas → Vender*, el botón 📷 del buscador abre la cámara. Gemini reconoce el producto (etiqueta, marca, medidas) y muestra los más parecidos del inventario: **Muy parecido / Parecido / Poco parecido**. Al tocar uno se abre la cantidad para agregarlo al carrito.
 - Si no hay uno parecido, ofrece buscar con las palabras que reconoció o tomar otra foto. Usa la misma clave de Gemini de *Ajustes*.
