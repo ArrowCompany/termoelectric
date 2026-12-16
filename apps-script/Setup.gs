@@ -85,7 +85,7 @@ const CONFIG_INICIAL = [
   ['LOCAL_LNG', -79.922359, 'Longitud del local (fase 4)'],
   ['RADIO_MARCA_M', 100, 'Distancia máxima permitida para marcar (m)'],
   ['TOLERANCIA_MIN', 5, 'Minutos de tolerancia para la entrada (después se descuenta el tiempo tarde)'],
-  ['DIEZMO_PCT', 10, 'Porcentaje del diezmo sobre los ingresos del mes (ventas del local + trabajos del técnico)'],
+  ['DIEZMO_PCT', 10, 'Porcentaje del diezmo sobre la ganancia del mes (lo vendido menos su costo, local + técnico)'],
   ['ALMUERZO_MIN', 60, 'Minutos de almuerzo (para calcular el valor de la hora normal)'],
   ['CORRELATIVO_VENTA', 0, 'Último número de nota de venta (no editar a mano)'],
   ['CORRELATIVO_COMPRA', 0, 'Último número de compra (no editar a mano)'],

@@ -299,7 +299,7 @@ Para reiniciar los datos demo: abre la consola del navegador (F12) y escribe `Mo
 
 
 ### Diezmo
-- En *Ganancia real* hay una tarjeta **Diezmo**: el % configurado (10 % por defecto, en *Ajustes*) de **todos los ingresos del mes**, ventas del local + trabajos del técnico.
+- En *Ganancia real* hay una tarjeta **Diezmo**: el % configurado (10 % por defecto, en *Ajustes*) de la **ganancia del mes**: lo que entró (ventas del local + trabajos del técnico) menos lo que costaron los productos y repuestos vendidos. Ej.: vendes gas a $25 que te costó $20 → ganancia $5 → diezmo $0,50. Los gastos del local no se restan. Si no hubo ganancia, el diezmo es $0.
 - Muestra entregado, por entregar y la ganancia real después del diezmo. **Registrar diezmo entregado** guarda monto, fecha y nota (hoja `Diezmos`); se puede quitar un registro equivocado.
 
 ### Link de pedidos (retiro en el local)

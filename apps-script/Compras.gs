@@ -328,13 +328,15 @@ function resumenMes_(d) {
       p.cantidad += num_(x.Cantidad); p.venta += num_(x.Total); p.ganancia += num_(x.Total) - num_(x.Costo) * num_(x.Cantidad);
     });
     const r2 = function (v) { return redondear_(v, 2); };
-    // Diezmo: porcentaje de TODO lo que entró en el mes (local + técnico); lo entregado se lleva aparte
+    // Diezmo: porcentaje de la GANANCIA de lo vendido (lo que entró menos lo que costaron los productos
+    // y repuestos). Los gastos del local no se restan. Si no hubo ganancia, no hay diezmo.
     const pct = diezmoPct_();
-    const diezmo = r2(ingresos * pct / 100);
+    const baseDiezmo = Math.max(0, bruta);
+    const diezmo = r2(baseDiezmo * pct / 100);
     const entregas = leerTabla_('Diezmos').filter(function (x) { return String(x.Mes).replace(/^'/, '') === m; });
     const entregado = r2(entregas.reduce(function (t, x) { return t + num_(x.Monto); }, 0));
     return {
-      diezmo: { pct: pct, base: r2(ingresos), monto: diezmo, entregado: entregado, pendiente: r2(Math.max(0, diezmo - entregado)),
+      diezmo: { pct: pct, base: r2(baseDiezmo), monto: diezmo, entregado: entregado, pendiente: r2(Math.max(0, diezmo - entregado)),
         quedaDespues: r2(real - diezmo),
         entregas: entregas.map(function (x) { return { Id: x.Id, Fecha: fechaCelda_(x.Fecha), Monto: num_(x.Monto), Nota: x.Nota || '', Usuario: x.Usuario || '' }; })
           .sort(function (a, b) { return String(b.Fecha).localeCompare(String(a.Fecha)); }) },

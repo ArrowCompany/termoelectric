@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-const APP_VERSION = '6.6.0-reinicio';
+const APP_VERSION = '6.7.0-diezmo-ganancia';
 const TZ = 'America/Guayaquil';
 
 function doGet(e) {

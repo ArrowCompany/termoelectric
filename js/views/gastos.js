@@ -99,9 +99,11 @@
     const completo = z.monto > 0 && z.entregado >= z.monto;
     const futuro = r.mes > mesHoy();
     return `<div class="card dz">
-      <h3 class="card-title">🙏 Diezmo <small class="muted" style="font-weight:500">${U.qty(z.pct)} % de todos los ingresos</small><span class="sp"></span>
+      <h3 class="card-title">🙏 Diezmo <small class="muted" style="font-weight:500">${U.qty(z.pct)} % de la ganancia</small><span class="sp"></span>
         <a class="btn btn-sm btn-ghost" href="#/ajustes" title="Cambiar el porcentaje" aria-label="Cambiar el porcentaje">${U.icon('settings')}</a></h3>
-      <div class="gr-line"><span>Ingresos del mes <small>local ${U.money(r.ventas)} + técnico ${U.money(r.totalServicios + r.otrosIngresosTec)}</small></span><b>${U.money(z.base)}</b></div>
+      <div class="gr-line"><span>Ingresos del mes <small>local ${U.money(r.ventas)} + técnico ${U.money(r.totalServicios + r.otrosIngresosTec)}</small></span><b>${U.money(r.ingresos)}</b></div>
+      <div class="gr-line"><span>− Costo de lo vendido <small>productos y repuestos</small></span><b>${U.money(r.costo)}</b></div>
+      <div class="gr-line"><span><b>Ganancia (base del diezmo)</b> <small>los gastos del local no se restan</small></span><b>${U.money(z.base)}</b></div>
       <div class="dz-total"><span>DIEZMO (${U.qty(z.pct)} %)</span><b>${U.money(z.monto)}</b></div>
       <div class="dz-estado">
         <div><small>Entregado</small><b class="ok-t">${U.money(z.entregado)}</b></div>
